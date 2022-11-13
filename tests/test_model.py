@@ -3,7 +3,7 @@ from tool_receipts import Action
 
 
 def action(scope="shop", key="order-27", tool="label", **kwargs):
-    return Action(scope, key, tool)
+    return Action(scope, key, tool, kwargs)
 
 
 def test_scope():
@@ -12,3 +12,14 @@ def test_scope():
     for bad in ["", "/test", "x\n", "a" * 81, None, "../../a"]:
         with pytest.raises(ValueError):
             action(key=bad)
+
+
+def test_frozen():
+    draft = {"stops": [2, 1], "lane": "north"}
+    request = action(body=draft)
+    digest = request.fingerprint
+    draft["stops"].reverse()
+    request.arguments.clear()
+    assert request.fingerprint == action(body={"lane": "north", "stops": [2, 1]}).fingerprint
+    assert request.fingerprint == digest != action(body=draft).fingerprint
+    assert action(tool="pickup").fingerprint != action().fingerprint
