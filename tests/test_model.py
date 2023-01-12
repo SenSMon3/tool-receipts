@@ -23,3 +23,9 @@ def test_frozen():
     assert request.fingerprint == action(body={"lane": "north", "stops": [2, 1]}).fingerprint
     assert request.fingerprint == digest != action(body=draft).fingerprint
     assert action(tool="pickup").fingerprint != action().fingerprint
+
+
+def test_reject_lossy_encoding():
+    for value in [{3: 5}, (1,), float("inf"), float("nan"), {2}, b"obj"]:
+        with pytest.raises((TypeError, ValueError)):
+            action(payload=value)

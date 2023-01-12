@@ -14,7 +14,23 @@ def identifier(value):
     return value
 
 
+def _check(value, depth=0):
+    if depth > 32:
+        raise ValueError("JSON nesting exceeds 32 levels")
+    if type(value) is dict:
+        for k, v in value.items():
+            if type(k) is not str:
+                raise TypeError("JSON keys must be strings")
+            _check(v, depth + 1)
+    elif type(value) is list:
+        for item in value:
+            _check(item, depth + 1)
+    elif type(value) not in (bool, int, float, str, type(None)):
+        raise TypeError("expected plain JSON data")
+
+
 def encode(obj) -> str:
+    _check(obj)
     raw = json.dumps(
         obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
