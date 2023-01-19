@@ -34,6 +34,8 @@ def encode(obj) -> str:
     raw = json.dumps(
         obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
+    if len(raw.encode("utf-8")) > 65536:
+        raise ValueError("payload exceeds 64 KiB")
     return raw
 
 

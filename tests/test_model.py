@@ -29,3 +29,12 @@ def test_reject_lossy_encoding():
     for value in [{3: 5}, (1,), float("inf"), float("nan"), {2}, b"obj"]:
         with pytest.raises((TypeError, ValueError)):
             action(payload=value)
+
+
+def test_bound():
+    with pytest.raises(ValueError, match="64 KiB"):
+        action(payload="é" * 34000)
+    cycle = []
+    cycle.append(cycle)
+    with pytest.raises(ValueError, match="nesting"):
+        action(payload=cycle)
