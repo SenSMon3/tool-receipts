@@ -38,3 +38,8 @@ def test_bound():
     cycle.append(cycle)
     with pytest.raises(ValueError, match="nesting"):
         action(payload=cycle)
+
+
+def test_receiving_service_needs_a_stable_key():
+    assert action(value=1).receiver_key == action(value=2).receiver_key
+    assert action(tool="pickup").receiver_key == "tr1/pickup/shop/order-27"

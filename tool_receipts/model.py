@@ -66,3 +66,7 @@ class Action:
     @property
     def identity(self) -> str:
         return f"{self.scope}/{self.key}"
+
+    @property
+    def receiver_key(self):
+        return f"tr1/{self.tool}/{self.identity}"
