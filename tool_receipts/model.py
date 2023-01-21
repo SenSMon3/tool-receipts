@@ -70,3 +70,27 @@ class Action:
     @property
     def receiver_key(self):
         return f"tr1/{self.tool}/{self.identity}"
+
+
+class ReceiptError(RuntimeError):
+    """Base class for a rejected ledger operation."""
+
+
+class Conflict(ReceiptError):
+    """The same key has already been used for another call or policy."""
+
+
+class NotApproved(ReceiptError):
+    """The tool is still awaiting a decision or was rejected."""
+
+
+class Busy(ReceiptError):
+    """Another worker has a live lease."""
+
+
+class Uncertain(ReceiptError):
+    """Check the receiving system before proceeding."""
+
+
+class Stale(ReceiptError):
+    """A later attempt has superseded the current one."""

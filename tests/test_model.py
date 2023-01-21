@@ -43,3 +43,10 @@ def test_bound():
 def test_receiving_service_needs_a_stable_key():
     assert action(value=1).receiver_key == action(value=2).receiver_key
     assert action(tool="pickup").receiver_key == "tr1/pickup/shop/order-27"
+
+
+def test_catch_family():
+    from tool_receipts import model
+
+    for error in (model.Busy, model.Conflict, model.NotApproved, model.Stale, model.Uncertain):
+        assert issubclass(error, model.ReceiptError)
