@@ -50,3 +50,11 @@ def test_catch_family():
 
     for error in (model.Busy, model.Conflict, model.NotApproved, model.Stale, model.Uncertain):
         assert issubclass(error, model.ReceiptError)
+
+
+def test_lease():
+    from tool_receipts.model import Lease
+
+    lease = Lease("shop/x", "example", 1)
+    with pytest.raises(AttributeError):
+        lease.attempt = 2

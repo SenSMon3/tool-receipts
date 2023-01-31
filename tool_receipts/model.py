@@ -94,3 +94,21 @@ class Uncertain(ReceiptError):
 
 class Stale(ReceiptError):
     """A later attempt has superseded the current one."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    identity: str
+    fingerprint: str
+    keyed: bool
+    status: str
+    attempt: int
+    expires_ms: int | None
+    result: dict | None
+
+
+@dataclass(frozen=True)
+class Lease:
+    identity: str
+    fingerprint: str
+    attempt: int
