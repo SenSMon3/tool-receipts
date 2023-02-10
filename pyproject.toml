@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-receipts"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Durable approvals and recovery for tool calls with external effects"
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["tool_receipts"]
