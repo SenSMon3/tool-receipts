@@ -11,6 +11,23 @@ class Database:
             raise ValueError("use a durable file for receipts")
         self.path = Path(path).absolute()
         self.timeout = timeout
+        if not ledger:
+            return
+        with self.write() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS receipts (
+                    identity TEXT PRIMARY KEY,
+                    fingerprint TEXT NOT NULL,
+                    keyed INTEGER NOT NULL CHECK (keyed IN (0, 1)),
+                    status TEXT NOT NULL CHECK (status IN
+                        ('pending','approved','rejected','running','uncertain','done')),
+                    attempt INTEGER NOT NULL DEFAULT 0 CHECK (attempt >= 0),
+                    expires_ms INTEGER,
+                    result TEXT,
+                    CHECK ((status = 'running') = (expires_ms IS NOT NULL)),
+                    CHECK ((status = 'done') = (result IS NOT NULL))
+                )
+            """)
 
     @contextmanager
     def read(self):
