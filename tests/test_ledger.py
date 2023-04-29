@@ -24,3 +24,11 @@ def test_conflicting_payload(setup):
     with pytest.raises(Conflict):
         db.propose(act, keyed=True)
     assert db.get(act) == first
+
+
+def test_one_event_per_proposal(setup):
+    db, act, _ = setup
+    for _ in range(3):
+        db.propose(act)
+    assert [e["kind"] for e in db.events(act)] == ["proposed"]
+    assert "copies" not in str(db.events(act))

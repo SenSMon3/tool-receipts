@@ -28,6 +28,17 @@ class Database:
                     CHECK ((status = 'done') = (result IS NOT NULL))
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS events (
+                    seq INTEGER PRIMARY KEY,
+                    identity TEXT NOT NULL REFERENCES receipts(identity),
+                    at_ms INTEGER NOT NULL,
+                    kind TEXT NOT NULL,
+                    attempt INTEGER NOT NULL,
+                    detail TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS trace ON events(identity, seq)")
 
     @contextmanager
     def read(self):

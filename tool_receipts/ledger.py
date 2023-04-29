@@ -64,4 +64,24 @@ class Ledger:
                 (action.identity, action.fingerprint, int(keyed)),
             ).rowcount
             entry = _bound(db, action, keyed)
+            if added:
+                self._event(db, entry, "proposed")
             return entry
+
+    def _event(self, db, entry, kind, detail=""):
+        db.execute(
+            """
+            INSERT INTO events(identity,at_ms,kind,attempt,detail) VALUES (?,?,?,?,?)
+        """,
+            (entry.identity, self._now(), kind, entry.attempt, detail),
+        )
+
+    def events(self, action):
+        with self.db.read() as db:
+            _bound(db, action)
+            return [
+                dict(row)
+                for row in db.execute(
+                    "SELECT * FROM events WHERE identity=? ORDER BY seq", (action.identity,)
+                )
+            ]
