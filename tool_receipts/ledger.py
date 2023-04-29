@@ -1,0 +1,67 @@
+"""Only transitions live under a write lock. Never call a tool here."""
+
+from __future__ import annotations
+
+import json
+import time
+
+from .db import Database
+from .model import (
+    Action,
+    Conflict,
+    Entry,
+)
+
+
+def _clock_ms():
+    return time.time_ns() // 1_000_000
+
+
+def _entry(row):
+    return Entry(
+        row["identity"],
+        row["fingerprint"],
+        bool(row["keyed"]),
+        row["status"],
+        row["attempt"],
+        row["expires_ms"],
+        json.loads(row["result"]) if row["result"] else None,
+    )
+
+
+def _find(db, identity):
+    row = db.execute("SELECT * FROM receipts WHERE identity=?", (identity,)).fetchone()
+    if row is None:
+        raise KeyError(identity)
+    return _entry(row)
+
+
+def _bound(db, action, keyed=None):
+    old = _find(db, action.identity)
+    if old.fingerprint != action.fingerprint or (keyed is not None and keyed != old.keyed):
+        raise Conflict(f"request or receiver policy changed for {action.identity}")
+    return old
+
+
+class Ledger:
+    def __init__(self, path, *, now=_clock_ms, timeout=5.0):
+        self.db = Database(path, timeout)
+        self._now = now
+
+    def get(self, action: Action):
+        with self.db.read() as db:
+            return _bound(db, action)
+
+    def propose(self, action: Action, *, keyed: bool = False) -> Entry:
+        if type(keyed) is not bool:
+            raise TypeError("keyed must be a boolean")
+        with self.db.write() as db:
+            added = db.execute(
+                """
+                INSERT INTO receipts(identity, fingerprint, keyed, status)
+                VALUES (?,?,?,'pending') ON CONFLICT(identity) DO NOTHING
+            """,
+                (action.identity, action.fingerprint, int(keyed)),
+            ).rowcount
+            entry = _bound(db, action, keyed)
+            return entry
