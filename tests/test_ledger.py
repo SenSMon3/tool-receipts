@@ -32,3 +32,15 @@ def test_one_event_per_proposal(setup):
         db.propose(act)
     assert [e["kind"] for e in db.events(act)] == ["proposed"]
     assert "copies" not in str(db.events(act))
+
+
+def test_decide(setup):
+    db, act, _ = setup
+    db.propose(act)
+    with pytest.raises(TypeError):
+        db.decide(act, approve="no")
+    a = db.decide(act, approve=True)
+    assert a == db.decide(act, approve=True)
+    with pytest.raises(Conflict):
+        db.decide(act, approve=False)
+    assert len(db.events(act)) == 2

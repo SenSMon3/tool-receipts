@@ -85,3 +85,19 @@ class Ledger:
                     "SELECT * FROM events WHERE identity=? ORDER BY seq", (action.identity,)
                 )
             ]
+
+    def decide(self, action, *, approve: bool) -> Entry:
+        if type(approve) is not bool:
+            raise TypeError("approve must be a boolean")
+        with self.db.write() as db:
+            entry = _bound(db, action)
+            target = "approved" if approve else "rejected"
+            if entry.status == "pending":
+                db.execute(
+                    "UPDATE receipts SET status=? WHERE identity=?", (target, entry.identity)
+                )
+                self._event(db, entry, target)
+                return _find(db, entry.identity)
+            if (entry.status != "rejected") == approve:
+                return entry
+            raise Conflict("a recorded decision cannot be reversed for this key")
