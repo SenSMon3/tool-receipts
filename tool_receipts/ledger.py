@@ -8,8 +8,11 @@ import time
 from .db import Database
 from .model import (
     Action,
+    Busy,
     Conflict,
     Entry,
+    Lease,
+    NotApproved,
 )
 
 
@@ -101,3 +104,28 @@ class Ledger:
             if (entry.status != "rejected") == approve:
                 return entry
             raise Conflict("a recorded decision cannot be reversed for this key")
+
+    def claim(self, action, *, keyed=False, lease_ms=30000) -> Lease | Entry:
+        if type(lease_ms) is not int or not 1 <= lease_ms <= 86_400_000:
+            raise ValueError("lease must last between 1 ms and 24 hours")
+        if type(keyed) is not bool:
+            raise TypeError("keyed must be a boolean")
+        with self.db.write() as db:
+            entry = _bound(db, action, keyed)
+            if entry.status in ("pending", "rejected"):
+                raise NotApproved(entry.status)
+            now = self._now()
+            if entry.status != "approved":
+                raise Busy(entry.identity)
+            return self._take(db, entry, now + lease_ms)
+
+    def _take(self, db, entry, deadline):
+        db.execute(
+            """
+            UPDATE receipts SET status='running', attempt=attempt+1, expires_ms=? WHERE identity=?
+        """,
+            (deadline, entry.identity),
+        )
+        current = _find(db, entry.identity)
+        self._event(db, current, "reclaimed" if entry.status == "running" else "claimed")
+        return Lease(current.identity, current.fingerprint, current.attempt)

@@ -1,6 +1,6 @@
 import pytest
 from tool_receipts import Action, Ledger
-from tool_receipts.model import Conflict
+from tool_receipts.model import Busy, Conflict, NotApproved
 
 
 @pytest.fixture
@@ -44,3 +44,28 @@ def test_decide(setup):
     with pytest.raises(Conflict):
         db.decide(act, approve=False)
     assert len(db.events(act)) == 2
+
+
+def ready(setup, keyed=True):
+    db, act, _ = setup
+    db.propose(act, keyed=keyed)
+    db.decide(act, approve=True)
+    return db.claim(act, keyed=keyed, lease_ms=50)
+
+
+def test_preconditions(setup):
+    db, act, _ = setup
+    db.propose(act)
+    with pytest.raises(NotApproved):
+        db.claim(act)
+    db.decide(act, approve=False)
+    with pytest.raises(NotApproved):
+        db.claim(act)
+
+
+def test_live_lease(setup):
+    db, act, _ = setup
+    assert ready(setup).attempt == 1
+    assert db.get(act).expires_ms == 1050
+    with pytest.raises(Busy):
+        db.claim(act, keyed=True)
