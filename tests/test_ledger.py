@@ -1,6 +1,8 @@
+from dataclasses import replace
+
 import pytest
 from tool_receipts import Action, Ledger
-from tool_receipts.model import Busy, Conflict, NotApproved
+from tool_receipts.model import Busy, Conflict, NotApproved, Stale
 
 
 @pytest.fixture
@@ -69,3 +71,12 @@ def test_live_lease(setup):
     assert db.get(act).expires_ms == 1050
     with pytest.raises(Busy):
         db.claim(act, keyed=True)
+
+
+def test_mismatched_lease(setup):
+    db, _, _ = setup
+    lease = ready(setup)
+    with db.db.read() as conn:
+        for bad in (replace(lease, attempt=3), replace(lease, fingerprint="different")):
+            with pytest.raises(Stale):
+                db._held(conn, bad)

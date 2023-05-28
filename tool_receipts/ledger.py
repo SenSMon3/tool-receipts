@@ -13,6 +13,7 @@ from .model import (
     Entry,
     Lease,
     NotApproved,
+    Stale,
 )
 
 
@@ -129,3 +130,14 @@ class Ledger:
         current = _find(db, entry.identity)
         self._event(db, current, "reclaimed" if entry.status == "running" else "claimed")
         return Lease(current.identity, current.fingerprint, current.attempt)
+
+    @staticmethod
+    def _held(db, lease):
+        current = _find(db, lease.identity)
+        if (
+            current.fingerprint != lease.fingerprint
+            or current.attempt != lease.attempt
+            or current.status != "running"
+        ):
+            raise Stale(lease.identity)
+        return current
