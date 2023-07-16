@@ -92,3 +92,10 @@ def test_result_persisted(setup):
     assert Ledger(db.db.path).get(act) == first
     with pytest.raises(Stale):
         db.finish(lease, {"id": "stale"})
+
+
+def test_cached(setup):
+    db, act, _ = setup
+    first = db.finish(ready(setup), {})
+    assert db.claim(act, keyed=True) == first
+    assert len(db.events(act)) == 4

@@ -116,6 +116,8 @@ class Ledger:
             entry = _bound(db, action, keyed)
             if entry.status in ("pending", "rejected"):
                 raise NotApproved(entry.status)
+            if entry.status == "done":
+                return entry
             now = self._now()
             if entry.status != "approved":
                 raise Busy(entry.identity)
