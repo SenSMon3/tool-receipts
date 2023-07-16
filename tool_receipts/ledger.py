@@ -14,6 +14,7 @@ from .model import (
     Lease,
     NotApproved,
     Stale,
+    encode,
 )
 
 
@@ -141,3 +142,21 @@ class Ledger:
         ):
             raise Stale(lease.identity)
         return current
+
+    def finish(self, lease: Lease, result: dict) -> Entry:
+        if type(result) is not dict:
+            raise TypeError("expected a JSON object from the tool")
+        raw = encode(result)
+        with self.db.write() as db:
+            current = self._held(db, lease)
+            return self._store(db, current, raw, "completed")
+
+    def _store(self, db, entry, raw, kind, detail=""):
+        db.execute(
+            """
+            UPDATE receipts SET status='done', result=?, expires_ms=NULL WHERE identity=?
+        """,
+            (raw, entry.identity),
+        )
+        self._event(db, entry, kind, detail)
+        return _find(db, entry.identity)

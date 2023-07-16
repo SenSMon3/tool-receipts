@@ -80,3 +80,15 @@ def test_mismatched_lease(setup):
         for bad in (replace(lease, attempt=3), replace(lease, fingerprint="different")):
             with pytest.raises(Stale):
                 db._held(conn, bad)
+
+
+def test_result_persisted(setup):
+    db, act, _ = setup
+    lease = ready(setup)
+    with pytest.raises(TypeError):
+        db.finish(lease, [1])
+    first = db.finish(lease, {"id": "label-1"})
+    assert first.result == {"id": "label-1"}
+    assert Ledger(db.db.path).get(act) == first
+    with pytest.raises(Stale):
+        db.finish(lease, {"id": "stale"})
