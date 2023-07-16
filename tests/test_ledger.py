@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from tool_receipts import Action, Ledger
-from tool_receipts.model import Busy, Conflict, NotApproved, Stale
+from tool_receipts.model import Busy, Conflict, NotApproved, Stale, Uncertain
 
 
 @pytest.fixture
@@ -99,3 +99,19 @@ def test_cached(setup):
     first = db.finish(ready(setup), {})
     assert db.claim(act, keyed=True) == first
     assert len(db.events(act)) == 4
+
+
+@pytest.mark.parametrize("keyed", [True, False])
+def test_recovery(setup, keyed):
+    db, act, clock = setup
+    lease = ready(setup, keyed=keyed)
+    clock[0] = 1050
+    if keyed:
+        assert db.claim(act, keyed=True).attempt == 2
+    else:
+        for _ in range(2):
+            with pytest.raises(Uncertain):
+                db.claim(act)
+        assert db.get(act).status == "uncertain"
+    with pytest.raises(Stale):
+        db.finish(lease, {})

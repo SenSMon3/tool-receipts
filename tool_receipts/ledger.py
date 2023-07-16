@@ -14,6 +14,7 @@ from .model import (
     Lease,
     NotApproved,
     Stale,
+    Uncertain,
     encode,
 )
 
@@ -119,9 +120,22 @@ class Ledger:
             if entry.status == "done":
                 return entry
             now = self._now()
-            if entry.status != "approved":
+            if entry.status == "uncertain":
+                raise Uncertain(entry.identity)
+            if entry.status == "running" and now < entry.expires_ms:
                 raise Busy(entry.identity)
-            return self._take(db, entry, now + lease_ms)
+            if entry.status == "running" and not keyed:
+                db.execute(
+                    """
+                    UPDATE receipts SET status='uncertain',expires_ms=NULL WHERE identity=?
+                """,
+                    (entry.identity,),
+                )
+                self._event(db, entry, "lease_lost")
+            else:
+                return self._take(db, entry, now + lease_ms)
+        # Raise outside the transaction so the manual-review state is durable.
+        raise Uncertain(entry.identity)
 
     def _take(self, db, entry, deadline):
         db.execute(
