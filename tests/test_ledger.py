@@ -115,3 +115,24 @@ def test_recovery(setup, keyed):
         assert db.get(act).status == "uncertain"
     with pytest.raises(Stale):
         db.finish(lease, {})
+
+
+def test_one_winner(setup):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    db, act, _ = setup
+    db.propose(act)
+    db.decide(act, approve=True)
+    gate = threading.Barrier(12)
+
+    def run(_):
+        gate.wait(timeout=10)
+        try:
+            return db.claim(act).attempt
+        except Busy:
+            return 0
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        assert sorted(pool.map(run, range(12))) == [0] * 11 + [1]
+    assert len(db.events(act)) == 3
