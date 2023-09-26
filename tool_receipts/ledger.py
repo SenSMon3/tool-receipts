@@ -176,3 +176,16 @@ class Ledger:
         )
         self._event(db, entry, kind, detail)
         return _find(db, entry.identity)
+
+    def lost(self, lease):
+        with self.db.write() as db:
+            entry = self._held(db, lease)
+            new_state = "approved" if entry.keyed else "uncertain"
+            db.execute(
+                """
+                UPDATE receipts SET status=?, expires_ms=NULL WHERE identity=?
+            """,
+                (new_state, entry.identity),
+            )
+            self._event(db, entry, "retry_allowed" if entry.keyed else "outcome_unknown")
+            return _find(db, entry.identity)

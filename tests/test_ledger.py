@@ -136,3 +136,13 @@ def test_one_winner(setup):
     with ThreadPoolExecutor(max_workers=12) as pool:
         assert sorted(pool.map(run, range(12))) == [0] * 11 + [1]
     assert len(db.events(act)) == 3
+
+
+@pytest.mark.parametrize("keyed,expected", [(True, "approved"), (False, "uncertain")])
+def test_timeout(setup, keyed, expected):
+    db, act, _ = setup
+    lease = ready(setup, keyed)
+    assert db.lost(lease).status == expected
+    with pytest.raises(Stale):
+        db.lost(lease)
+    assert db.get(act).status == expected
