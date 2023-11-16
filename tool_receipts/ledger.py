@@ -189,3 +189,23 @@ class Ledger:
             )
             self._event(db, entry, "retry_allowed" if entry.keyed else "outcome_unknown")
             return _find(db, entry.identity)
+
+    def reconcile(self, action, *, attempt: int, evidence: str, result: dict) -> Entry:
+        if type(result) is not dict:
+            raise TypeError("supply a confirmed JSON result")
+        with self.db.write() as db:
+            entry = self._manual(db, action, attempt, evidence)
+            return self._store(db, entry, encode(result), "reconciled", evidence)
+
+    @staticmethod
+    def _manual(db, action, attempt, evidence):
+        if (
+            not isinstance(evidence, str)
+            or not 1 <= len(evidence.strip()) <= 160
+            or len(evidence) > 160
+        ):
+            raise ValueError("provide a short evidence reference")
+        entry = _bound(db, action)
+        if entry.status != "uncertain" or type(attempt) is not int or entry.attempt != attempt:
+            raise Stale(entry.identity)
+        return entry

@@ -146,3 +146,13 @@ def test_timeout(setup, keyed, expected):
     with pytest.raises(Stale):
         db.lost(lease)
     assert db.get(act).status == expected
+
+
+def test_confirmed(setup):
+    db, act, _ = setup
+    db.lost(ready(setup, False))
+    with pytest.raises(Stale):
+        db.reconcile(act, attempt=2, evidence="desk/1", result={})
+    done = db.reconcile(act, attempt=1, evidence="desk/2", result={"id": 56})
+    assert db.claim(act) == done
+    assert db.events(act)[-1]["detail"] == "desk/2"
