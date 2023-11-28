@@ -165,3 +165,13 @@ def test_explicit_retry(setup):
         db.clear_for_retry(act, attempt=1, evidence=" ")
     assert db.clear_for_retry(act, attempt=1, evidence="closed/45").status == "approved"
     assert db.claim(act).attempt == 2
+
+
+def test_old_reconciliation_cannot_release_new_work(setup):
+    db, act, _ = setup
+    db.lost(ready(setup, False))
+    db.clear_for_retry(act, attempt=1, evidence="absent/1")
+    db.lost(db.claim(act))
+    with pytest.raises(Stale):
+        db.clear_for_retry(act, attempt=1, evidence="absent/1")
+    assert db.get(act).attempt == 2
