@@ -156,3 +156,12 @@ def test_confirmed(setup):
     done = db.reconcile(act, attempt=1, evidence="desk/2", result={"id": 56})
     assert db.claim(act) == done
     assert db.events(act)[-1]["detail"] == "desk/2"
+
+
+def test_explicit_retry(setup):
+    db, act, _ = setup
+    db.lost(ready(setup, False))
+    with pytest.raises(ValueError):
+        db.clear_for_retry(act, attempt=1, evidence=" ")
+    assert db.clear_for_retry(act, attempt=1, evidence="closed/45").status == "approved"
+    assert db.claim(act).attempt == 2

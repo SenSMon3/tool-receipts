@@ -209,3 +209,13 @@ class Ledger:
         if entry.status != "uncertain" or type(attempt) is not int or entry.attempt != attempt:
             raise Stale(entry.identity)
         return entry
+
+    def clear_for_retry(self, action, *, attempt: int, evidence: str) -> Entry:
+        """Use only after confirming that the old attempt cannot still take effect."""
+        with self.db.write() as db:
+            entry = self._manual(db, action, attempt, evidence)
+            db.execute(
+                "UPDATE receipts SET status='approved' WHERE identity=?", (entry.identity,)
+            )
+            self._event(db, entry, "confirmed_absent", evidence)
+            return _find(db, entry.identity)
