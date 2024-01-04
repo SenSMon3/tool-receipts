@@ -201,3 +201,14 @@ def test_atomic_journal(setup, monkeypatch):
         db.claim(act)
     assert db.get(act).status == "approved"
     assert len(db.events(act)) == 2
+
+
+def test_late_reply(setup):
+    db, act, clock = setup
+    old = ready(setup)
+    clock[0] += 250
+    new = db.claim(act, keyed=True)
+    db.finish(new, {"result": "winner"})
+    with pytest.raises(Stale):
+        db.finish(old, {"result": "old"})
+    assert db.get(act).result == {"result": "winner"}
