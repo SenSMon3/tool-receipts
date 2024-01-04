@@ -186,3 +186,18 @@ def test_renew(setup):
     clock[0] = 1130
     with pytest.raises(Stale):
         db.renew(lease)
+
+
+def test_atomic_journal(setup, monkeypatch):
+    db, act, _ = setup
+    db.propose(act)
+    db.decide(act, approve=True)
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(db, "_event", fail)
+    with pytest.raises(OSError):
+        db.claim(act)
+    assert db.get(act).status == "approved"
+    assert len(db.events(act)) == 2
