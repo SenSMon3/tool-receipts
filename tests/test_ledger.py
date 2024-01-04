@@ -175,3 +175,14 @@ def test_old_reconciliation_cannot_release_new_work(setup):
     with pytest.raises(Stale):
         db.clear_for_retry(act, attempt=1, evidence="absent/1")
     assert db.get(act).attempt == 2
+
+
+def test_renew(setup):
+    db, act, clock = setup
+    lease = ready(setup)
+    assert db.renew(lease, 3).expires_ms == 1050
+    clock[0] += 30
+    assert db.renew(lease, 100).expires_ms == 1130
+    clock[0] = 1130
+    with pytest.raises(Stale):
+        db.renew(lease)

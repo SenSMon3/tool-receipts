@@ -219,3 +219,18 @@ class Ledger:
             )
             self._event(db, entry, "confirmed_absent", evidence)
             return _find(db, entry.identity)
+
+    def renew(self, lease, lease_ms=30000):
+        if type(lease_ms) is not int or not 1 <= lease_ms <= 86_400_000:
+            raise ValueError("invalid lease duration")
+        with self.db.write() as db:
+            entry = self._held(db, lease)
+            now = self._now()
+            if now >= entry.expires_ms:
+                raise Stale("expired lease")
+            until = max(entry.expires_ms, now + lease_ms)
+            db.execute(
+                "UPDATE receipts SET expires_ms=? WHERE identity=?", (until, entry.identity)
+            )
+            self._event(db, entry, "renewed")
+            return _find(db, entry.identity)
