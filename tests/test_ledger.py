@@ -212,3 +212,12 @@ def test_late_reply(setup):
     with pytest.raises(Stale):
         db.finish(old, {"result": "old"})
     assert db.get(act).result == {"result": "winner"}
+
+
+def test_tenants(setup):
+    db, act, _ = setup
+    other = Action("east", "a", "print", {"copies": 2})
+    db.propose(other)
+    db.finish(ready(setup), {})
+    assert db.get(other).status == "pending"
+    assert db.get(act).status == "done"
