@@ -39,6 +39,7 @@ class Database:
                 )
             """)
             db.execute("CREATE INDEX IF NOT EXISTS trace ON events(identity, seq)")
+            db.execute("CREATE INDEX IF NOT EXISTS leases ON receipts(status, expires_ms)")
 
     @contextmanager
     def read(self):

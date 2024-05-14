@@ -221,3 +221,14 @@ def test_tenants(setup):
     db.finish(ready(setup), {})
     assert db.get(other).status == "pending"
     assert db.get(act).status == "done"
+
+
+def test_attention(setup):
+    db, act, clock = setup
+    ready(setup)
+    assert db.attention() == []
+    clock[0] += 99
+    assert db.attention()[0]["identity"] == act.identity
+    assert "result" not in db.attention()[0]
+    with pytest.raises(ValueError):
+        db.attention(limit=0)

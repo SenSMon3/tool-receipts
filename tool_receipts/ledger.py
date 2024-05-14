@@ -234,3 +234,17 @@ class Ledger:
             )
             self._event(db, entry, "renewed")
             return _find(db, entry.identity)
+
+    def attention(self, *, limit=50):
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("expected a limit between 1 and 1000")
+        with self.db.read() as db:
+            rows = db.execute(
+                """
+                SELECT identity,status,attempt,keyed,expires_ms FROM receipts
+                WHERE status='uncertain' OR (status='running' AND expires_ms<=?)
+                ORDER BY expires_ms, identity LIMIT ?
+            """,
+                (self._now(), limit),
+            )
+            return [dict(r) for r in rows]
