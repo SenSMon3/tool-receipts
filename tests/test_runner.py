@@ -1,4 +1,5 @@
-from tool_receipts import runner
+import pytest
+from tool_receipts import Action, runner
 
 
 class Spy:
@@ -15,3 +16,8 @@ class Spy:
 
 def test_adaptor():
     assert isinstance(Spy(), runner.Receiver)
+
+
+def test_check_target():
+    with pytest.raises(runner.Conflict):
+        runner.validate(Action("shop", "a", "scan", {}), Spy())
