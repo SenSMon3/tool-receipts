@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from .model import Action, Conflict
+from .ledger import Ledger
+from .model import Action, Conflict, Entry
 
 
 @runtime_checkable
@@ -22,3 +23,13 @@ def validate(action, receiver):
         raise Conflict("wrong receiver for this action")
     if type(receiver.keyed) is not bool:
         raise TypeError("receiver.keyed must be a boolean")
+
+
+def execute(ledger: Ledger, action: Action, receiver: Receiver, *, lease_ms=30000) -> Entry:
+    validate(action, receiver)
+    keyed = receiver.keyed
+    lease = ledger.claim(action, keyed=keyed, lease_ms=lease_ms)
+    if isinstance(lease, Entry):
+        return lease
+    result = receiver.send(action, key=action.receiver_key if keyed else None)
+    return ledger.finish(lease, result)
