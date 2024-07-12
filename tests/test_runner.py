@@ -36,3 +36,19 @@ def test_execute(tmp_path):
     first = runner.execute(db, req, spy)
     assert first == runner.execute(db, req, spy)
     assert spy.keys == [req.receiver_key]
+
+
+@pytest.mark.parametrize("keyed,status", [(True, "approved"), (False, "uncertain")])
+def test_timeout(tmp_path, keyed, status):
+    class Lost(Spy):
+        def send(self, action, *, key):
+            self.keys.append(key)
+            raise TimeoutError("reply lost")
+
+    broken = Lost()
+    broken.keyed = keyed
+    db, req, _ = setup(tmp_path, broken)
+    with pytest.raises(TimeoutError):
+        runner.execute(db, req, broken)
+    assert db.get(req).status == status
+    assert broken.keys == [req.receiver_key if keyed else None]

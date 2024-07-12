@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from .ledger import Ledger
-from .model import Action, Conflict, Entry
+from .model import Action, Conflict, Entry, Stale
 
 
 @runtime_checkable
@@ -31,5 +31,14 @@ def execute(ledger: Ledger, action: Action, receiver: Receiver, *, lease_ms=3000
     lease = ledger.claim(action, keyed=keyed, lease_ms=lease_ms)
     if isinstance(lease, Entry):
         return lease
-    result = receiver.send(action, key=action.receiver_key if keyed else None)
-    return ledger.finish(lease, result)
+    try:
+        result = receiver.send(action, key=action.receiver_key if keyed else None)
+        return ledger.finish(lease, result)
+    except Stale:
+        raise
+    except Exception:
+        try:
+            ledger.lost(lease)
+        except Stale:
+            pass
+        raise
