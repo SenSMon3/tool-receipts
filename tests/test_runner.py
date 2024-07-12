@@ -62,3 +62,17 @@ def test_unusable_response(tmp_path):
     with pytest.raises(TypeError):
         runner.execute(db, req, spy)
     assert db.get(req).status == "uncertain"
+
+
+def test_nested_request(tmp_path):
+    db, req, spy = setup(tmp_path, Spy())
+    db.db.timeout = 0.05
+    other = Action("batch", "y", "print", {})
+
+    def send(action, *, key):
+        db.propose(other)
+        return {}
+
+    spy.send = send
+    runner.execute(db, req, spy)
+    assert db.get(other).status == "pending"
