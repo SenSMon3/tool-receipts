@@ -52,3 +52,13 @@ def test_timeout(tmp_path, keyed, status):
         runner.execute(db, req, broken)
     assert db.get(req).status == status
     assert broken.keys == [req.receiver_key if keyed else None]
+
+
+def test_unusable_response(tmp_path):
+    spy = Spy()
+    spy.keyed = False
+    spy.send = lambda action, key: {"bad": object()}
+    db, req, _ = setup(tmp_path, spy)
+    with pytest.raises(TypeError):
+        runner.execute(db, req, spy)
+    assert db.get(req).status == "uncertain"
