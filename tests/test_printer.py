@@ -1,4 +1,6 @@
+import pytest
 from tool_receipts import Action
+from tool_receipts.model import Conflict
 from tool_receipts.printer import LabelDesk
 
 
@@ -8,3 +10,13 @@ def request(order="272"):
 
 def test_independent_store(tmp_path):
     assert LabelDesk(tmp_path / "desk.db").labels() == []
+
+
+def test_same_result(tmp_path):
+    desk = LabelDesk(tmp_path / "desk.db")
+    req = request()
+    for _ in range(2):
+        assert desk.send(req, key=req.receiver_key) == {"label": 1}
+    with pytest.raises(Conflict):
+        desk.send(request("502"), key=req.receiver_key)
+    assert desk.labels() == [1]

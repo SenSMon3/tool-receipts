@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .db import Database
+from .model import Action, Conflict
 
 
 class LabelDesk:
@@ -28,3 +29,26 @@ class LabelDesk:
             return [
                 row["number"] for row in db.execute("SELECT number FROM labels ORDER BY number")
             ]
+
+    def send(self, action: Action, *, key: str | None):
+        if action.tool != self.tool or key != (action.receiver_key if self.keyed else None):
+            raise Conflict("unexpected tool or receiver key")
+        reference = action.arguments.get("order")
+        if not isinstance(reference, str) or not reference.strip():
+            raise ValueError("order must be a nonempty string")
+        with self.db.write() as db:
+            prior = db.execute(
+                "SELECT number, fingerprint FROM labels WHERE idem_key=?", (key,)
+            ).fetchone()
+            if prior:
+                if prior["fingerprint"] != action.fingerprint:
+                    raise Conflict("same receiver key, different request")
+                number = prior["number"]
+            else:
+                number = db.execute(
+                    """
+                    INSERT INTO labels(idem_key, fingerprint, reference) VALUES(?,?,?)
+                """,
+                    (key, action.fingerprint, reference),
+                ).lastrowid
+        return {"label": number}
