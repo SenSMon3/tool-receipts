@@ -20,3 +20,10 @@ def test_same_result(tmp_path):
     with pytest.raises(Conflict):
         desk.send(request("502"), key=req.receiver_key)
     assert desk.labels() == [1]
+
+
+def test_without_key(tmp_path):
+    desk = LabelDesk(tmp_path / "desk.db", keyed=False)
+    for _ in range(2):
+        desk.send(request(), key=None)
+    assert desk.labels() == [1, 2]
