@@ -27,3 +27,10 @@ def test_without_key(tmp_path):
     for _ in range(2):
         desk.send(request(), key=None)
     assert desk.labels() == [1, 2]
+
+
+def test_receiving_end(tmp_path):
+    desk = LabelDesk(tmp_path / "desk.db")
+    for _ in range(3):
+        desk.send(request(), key=request().receiver_key)
+    assert [r["replay"] for r in desk.requests()] == [0, 1, 1]

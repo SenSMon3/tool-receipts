@@ -23,6 +23,13 @@ class LabelDesk:
                     reference TEXT NOT NULL
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS requests (
+                    seq INTEGER PRIMARY KEY,
+                    number INTEGER REFERENCES labels(number),
+                    replay INTEGER NOT NULL
+                )
+            """)
 
     def labels(self):
         with self.db.read() as db:
@@ -51,4 +58,12 @@ class LabelDesk:
                 """,
                     (key, action.fingerprint, reference),
                 ).lastrowid
+            db.execute(
+                "INSERT INTO requests(number,replay) VALUES(?,?)",
+                (number, int(prior is not None)),
+            )
         return {"label": number}
+
+    def requests(self):
+        with self.db.read() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM requests ORDER BY seq")]
