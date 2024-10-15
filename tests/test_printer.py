@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from tool_receipts import Action
 from tool_receipts.model import Conflict
@@ -34,3 +36,14 @@ def test_receiving_end(tmp_path):
     for _ in range(3):
         desk.send(request(), key=request().receiver_key)
     assert [r["replay"] for r in desk.requests()] == [0, 1, 1]
+
+
+def test_duplicate_race(tmp_path):
+    desk = LabelDesk(tmp_path / "desk.db")
+    with ThreadPoolExecutor(8) as pool:
+        results = list(
+            pool.map(lambda _: desk.send(request(), key=request().receiver_key), range(24))
+        )
+    assert results == [{"label": 1}] * 24
+    assert len(desk.requests()) == 24
+    assert desk.labels() == [1]
