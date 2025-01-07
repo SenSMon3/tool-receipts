@@ -47,3 +47,14 @@ def test_duplicate_race(tmp_path):
     assert results == [{"label": 1}] * 24
     assert len(desk.requests()) == 24
     assert desk.labels() == [1]
+
+
+def test_lookup(tmp_path):
+    desk = LabelDesk(tmp_path / "desk.db", keyed=False)
+    with pytest.raises(LookupError):
+        desk.find_one(request())
+    desk.send(request(), key=None)
+    assert desk.find_one(request()) == {"label": 1}
+    desk.send(request(), key=None)
+    with pytest.raises(LookupError):
+        desk.find_one(request())

@@ -67,3 +67,12 @@ class LabelDesk:
     def requests(self):
         with self.db.read() as db:
             return [dict(row) for row in db.execute("SELECT * FROM requests ORDER BY seq")]
+
+    def find_one(self, action):
+        with self.db.read() as db:
+            rows = db.execute(
+                "SELECT number FROM labels WHERE fingerprint=? LIMIT 2", (action.fingerprint,)
+            ).fetchall()
+        if len(rows) != 1:
+            raise LookupError("expected exactly one matching label")
+        return {"label": rows[0]["number"]}
