@@ -1,8 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from tool_receipts import Action
-from tool_receipts.model import Conflict
+from tool_receipts import Action, Ledger, execute
+from tool_receipts.model import Conflict, Uncertain
 from tool_receipts.printer import LabelDesk
 
 
@@ -58,3 +58,29 @@ def test_lookup(tmp_path):
     desk.send(request(), key=None)
     with pytest.raises(LookupError):
         desk.find_one(request())
+
+
+@pytest.mark.parametrize("keyed", [True, False])
+def test_after_commit(tmp_path, keyed):
+    desk = LabelDesk(tmp_path / "desk.db", keyed=keyed)
+    original = desk.send
+    db = Ledger(tmp_path / "ledger.db")
+    req = request()
+    db.propose(req, keyed=keyed)
+    db.decide(req, approve=True)
+
+    def lose_reply(*args, **kwargs):
+        original(*args, **kwargs)
+        raise TimeoutError("lost after commit")
+
+    desk.send = lose_reply
+    with pytest.raises(TimeoutError):
+        execute(db, req, desk)
+    desk.send = original
+    if not keyed:
+        with pytest.raises(Uncertain):
+            execute(db, req, desk)
+        db.reconcile(req, attempt=1, evidence="manual lookup", result=desk.find_one(req))
+    assert execute(db, req, desk).result == {"label": 1}
+    assert len(desk.requests()) == (2 if keyed else 1)
+    assert desk.labels() == [1]
