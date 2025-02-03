@@ -19,3 +19,12 @@ def test_replay(tmp_path):
     for i in range(len(events) - 1):
         with pytest.raises(ValueError):
             audit.replay(events[:i] + events[i + 1 :])
+
+
+def test_verify(tmp_path):
+    db, req = history(tmp_path)
+    assert audit.verify(db, req) == db.get(req)
+    with db.db.write() as con:
+        con.execute("DELETE FROM events WHERE kind='completed'")
+    with pytest.raises(ValueError, match="disagrees"):
+        audit.verify(db, req)

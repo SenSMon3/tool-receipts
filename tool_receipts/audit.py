@@ -29,3 +29,17 @@ def replay(events):
             raise ValueError("invalid attempt sequence")
         state, seq = target, event["seq"]
     return state, attempt
+
+
+def verify(ledger, action):
+    from .ledger import _bound
+
+    with ledger.db.read() as db:
+        db.execute("BEGIN")
+        entry = _bound(db, action)
+        rows = db.execute(
+            "SELECT * FROM events WHERE identity=? ORDER BY seq", (action.identity,)
+        )
+        if replay(rows) != (entry.status, entry.attempt):
+            raise ValueError("journal disagrees with receipt")
+        return entry
