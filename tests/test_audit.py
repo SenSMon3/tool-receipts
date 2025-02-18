@@ -28,3 +28,33 @@ def test_verify(tmp_path):
         con.execute("DELETE FROM events WHERE kind='completed'")
     with pytest.raises(ValueError, match="disagrees"):
         audit.verify(db, req)
+
+
+def test_state_space(tmp_path):
+    from itertools import product
+
+    from tool_receipts.model import Uncertain
+
+    now = [1]
+    db = Ledger(tmp_path / "enumeration.db", now=lambda: now[0])
+    for index, (keyed, path) in enumerate(product((True, False), product("tls", repeat=3))):
+        req = Action("lab", str(index), "label", {})
+        db.propose(req, keyed=keyed)
+        db.decide(req, approve=True)
+        for letter in path:
+            lease = db.claim(req, keyed=keyed, lease_ms=1)
+            if letter == "s":
+                db.finish(lease, {})
+                break
+            if letter == "t":
+                db.lost(lease)
+            else:
+                now[0] += 2
+                if keyed:
+                    continue
+                with pytest.raises(Uncertain):
+                    db.claim(req)
+            state = audit.verify(db, req)
+            if state.status == "uncertain":
+                db.clear_for_retry(req, attempt=state.attempt, evidence="confirmed absent")
+        assert audit.verify(db, req).attempt <= 3
