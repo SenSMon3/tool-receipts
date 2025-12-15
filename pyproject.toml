@@ -10,6 +10,7 @@ description = "Durable approvals and recovery for tool calls with external effec
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+graph = ["langgraph>=1.0,<2", "langgraph-checkpoint-sqlite>=3.0.1,<4"]
 
 [tool.setuptools]
 packages = ["tool_receipts"]
