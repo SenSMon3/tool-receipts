@@ -8,7 +8,7 @@ from typing import TypedDict
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import interrupt
+from langgraph.types import Command, interrupt
 
 from .model import Conflict
 from .review import card, validate_answer
@@ -68,3 +68,48 @@ def build(
     builder.add_conditional_edges("review", lambda s: "deliver" if s["approved"] else END)
     builder.add_edge("deliver", END)
     return builder.compile(checkpointer=checkpointer)
+
+
+class Workflow:
+    """Use one coordinator per thread. Workers may race at the delivery boundary."""
+
+    def __init__(self, action, graph, ledger, receiver):
+        self.action = action
+        self.graph = graph
+        self.ledger = ledger
+        self.receiver = receiver
+        self.config = {"configurable": {"thread_id": action.identity}}
+
+    def snapshot(self):
+        return self.graph.get_state(self.config)
+
+    def pending(self):
+        return [it.value for task in self.snapshot().tasks for it in task.interrupts]
+
+    def _invoke(self, command):
+        self.graph.invoke(command, self.config, durability="sync")
+        return self.snapshot()
+
+    def start(self):
+        self.ledger.propose(self.action, keyed=self.receiver.keyed)
+        current = self.snapshot()
+        prompt = card(self.action, self.receiver.keyed)
+        if current.values:
+            if current.values.get("review_id") != prompt["review_id"]:
+                raise Conflict("thread is already bound to a different request")
+            return current
+        return self._invoke({"review_id": prompt["review_id"]})
+
+    def reply(self, *, review_id, approve):
+        prompts = self.pending()
+        if len(prompts) != 1:
+            raise Conflict("expected a single pending review")
+        answer = {"review_id": review_id, "approve": approve}
+        validate_answer(prompts[0], answer)
+        return self._invoke(Command(resume=answer))
+
+    def resume(self):
+        current = self.snapshot()
+        if not current.values or self.pending():
+            raise Conflict("start or review this request first")
+        return self._invoke(None) if current.next else current

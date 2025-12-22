@@ -40,3 +40,17 @@ def test_interrupt(tmp_path):
         )
     assert out["__interrupt__"][0].value == card(req, True)
     assert desk.labels() == []
+
+
+def test_lifecycle(tmp_path):
+    req, desk = example(tmp_path)
+    with graph.saver(tmp_path / "graph.sqlite") as db:
+        ledger = Ledger(tmp_path / "ledger.sqlite")
+        wf = graph.Workflow(req, graph.build(req, ledger, desk, db), ledger, desk)
+        wf.start()
+        assert wf.pending() == [card(req, True)]
+        with pytest.raises(Conflict):
+            wf.resume()
+        wf.reply(review_id=wf.pending()[0]["review_id"], approve=True)
+        assert wf.resume().values["result"] == {"label": 1}
+        assert desk.labels() == [1]
