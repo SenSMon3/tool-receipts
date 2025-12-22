@@ -5,6 +5,7 @@ pytest.importorskip("langgraph.checkpoint.sqlite")
 from tool_receipts import Action, Ledger, graph
 from tool_receipts.model import Conflict
 from tool_receipts.printer import LabelDesk
+from tool_receipts.review import card
 
 
 def test_connection(tmp_path):
@@ -19,3 +20,23 @@ def test_wrong_review(tmp_path):
     ledger.propose(req, keyed=True)
     with pytest.raises(Conflict):
         graph.review(req, ledger, desk, {"review_id": "wrong"})
+
+
+def example(tmp_path):
+    return Action("desk", "order-1", "label", {"order": "14"}), LabelDesk(
+        tmp_path / "label.sqlite"
+    )
+
+
+def test_interrupt(tmp_path):
+    ledger = Ledger(tmp_path / "ledger.sqlite")
+    req, desk = example(tmp_path)
+    ledger.propose(req, keyed=True)
+    with graph.saver(tmp_path / "graph.sqlite") as db:
+        g = graph.build(req, ledger, desk, db)
+        out = g.invoke(
+            {"review_id": card(req, True)["review_id"]},
+            {"configurable": {"thread_id": req.identity}},
+        )
+    assert out["__interrupt__"][0].value == card(req, True)
+    assert desk.labels() == []
