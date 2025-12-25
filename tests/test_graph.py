@@ -54,3 +54,20 @@ def test_lifecycle(tmp_path):
         wf.reply(review_id=wf.pending()[0]["review_id"], approve=True)
         assert wf.resume().values["result"] == {"label": 1}
         assert desk.labels() == [1]
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_reopen(tmp_path, allow):
+    req, desk = example(tmp_path)
+    with graph.workflow(tmp_path, req, desk) as wf:
+        wf.start()
+        ticket = wf.pending()[0]["review_id"]
+    with graph.workflow(tmp_path, req, desk) as wf:
+        assert wf.pending()
+        wf.reply(review_id=ticket, approve=allow)
+    with graph.workflow(tmp_path, req, desk) as wf:
+        assert not wf.start().next
+        assert wf.resume().values["approved"] is allow
+        assert len(desk.labels()) == int(allow)
+        with pytest.raises(Conflict):
+            wf.reply(review_id=ticket, approve=allow)

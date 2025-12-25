@@ -10,6 +10,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
+from .ledger import Ledger
 from .model import Conflict
 from .review import card, validate_answer
 from .runner import execute, validate
@@ -113,3 +114,21 @@ class Workflow:
         if not current.values or self.pending():
             raise Conflict("start or review this request first")
         return self._invoke(None) if current.next else current
+
+
+@contextmanager
+def workflow(folder, action, receiver, **options):
+    from pathlib import Path
+
+    root = Path(folder)
+    root.mkdir(parents=True, exist_ok=True)
+    ledger = Ledger(root / "receipts.sqlite")
+    try:
+        existing = ledger.get(action)
+    except KeyError:
+        existing = None
+    if existing and existing.keyed != receiver.keyed:
+        raise Conflict("receiver policy differs from the one reviewed")
+    with saver(root / "graph.sqlite") as db:
+        graph = build(action, ledger, receiver, db, **options)
+        yield Workflow(action, graph, ledger, receiver)
