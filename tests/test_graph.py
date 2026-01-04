@@ -71,3 +71,14 @@ def test_reopen(tmp_path, allow):
         assert len(desk.labels()) == int(allow)
         with pytest.raises(Conflict):
             wf.reply(review_id=ticket, approve=allow)
+
+
+def test_still_waiting(tmp_path):
+    req, desk = example(tmp_path)
+    with graph.workflow(tmp_path, req, desk) as wf:
+        wf.start()
+        with pytest.raises(Conflict):
+            wf.reply(review_id="stale", approve=True)
+        with pytest.raises(ValueError):
+            wf.reply(review_id=wf.pending()[0]["review_id"], approve="yes")
+        assert wf.pending() and not desk.labels()
