@@ -82,3 +82,13 @@ def test_still_waiting(tmp_path):
         with pytest.raises(ValueError):
             wf.reply(review_id=wf.pending()[0]["review_id"], approve="yes")
         assert wf.pending() and not desk.labels()
+
+
+def test_change(tmp_path):
+    req, desk = example(tmp_path)
+    with graph.workflow(tmp_path, req, desk) as wf:
+        wf.start()
+    other = Action(req.scope, req.key, req.tool, {"order": "other"})
+    with pytest.raises(Conflict), graph.workflow(tmp_path, other, desk):
+        pass
+    assert not desk.labels()
