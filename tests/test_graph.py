@@ -101,3 +101,14 @@ def test_approval_in_ledger(tmp_path):
         wf.ledger.decide(req, approve=True)
         assert graph.review(req, wf.ledger, desk, wf.snapshot().values) == {"approved": True}
     assert not desk.labels()
+
+
+def test_change_policy(tmp_path):
+    req, desk = example(tmp_path)
+    with graph.workflow(tmp_path, req, desk) as wf:
+        wf.start()
+    with (
+        pytest.raises(Conflict),
+        graph.workflow(tmp_path, req, LabelDesk(desk.db.path, keyed=False)),
+    ):
+        pass
