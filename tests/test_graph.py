@@ -112,3 +112,20 @@ def test_change_policy(tmp_path):
         graph.workflow(tmp_path, req, LabelDesk(desk.db.path, keyed=False)),
     ):
         pass
+
+
+def test_saved_result(tmp_path):
+    req, desk = example(tmp_path)
+
+    def stop(entry):
+        raise RuntimeError("after receipt")
+
+    with graph.workflow(tmp_path, req, desk, after_receipt=stop) as wf:
+        wf.start()
+        with pytest.raises(RuntimeError, match="after receipt"):
+            wf.reply(review_id=wf.pending()[0]["review_id"], approve=True)
+        assert wf.snapshot().next == ("deliver",)
+        assert wf.ledger.get(req).status == "done"
+    with graph.workflow(tmp_path, req, desk) as wf:
+        assert wf.resume().values["result"] == {"label": 1}
+    assert len(desk.requests()) == 1

@@ -50,6 +50,7 @@ def build(
     checkpointer,
     *,
     lease_ms=30000,
+    after_receipt=None,
 ):
     validate(action, receiver)
 
@@ -60,6 +61,8 @@ def build(
         if not state["approved"]:
             raise Conflict("delivery requires approval")
         entry = execute(ledger, action, receiver, lease_ms=lease_ms)
+        if after_receipt is not None:
+            after_receipt(entry)
         return {"result": entry.result}
 
     builder = StateGraph(State)
