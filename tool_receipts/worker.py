@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 
+from .graph import saver
 from .model import Action
 from .printer import LabelDesk
 
@@ -20,3 +21,19 @@ class StopAfterDelivery(LabelDesk):
 
 def stop_after_save(entry):
     os._exit(87)
+
+
+def control(folder, desk, first):
+    from langgraph.graph import END, START, StateGraph
+
+    def deliver(state):
+        return desk.send(request(), key=None)
+
+    with saver(folder / "graph.sqlite") as db:
+        builder = StateGraph(dict)
+        builder.add_node("print", deliver)
+        builder.add_edge(START, "print")
+        builder.add_edge("print", END)
+        graph = builder.compile(checkpointer=db)
+        cfg = {"configurable": {"thread_id": request().identity}}
+        graph.invoke({"order": "A104"} if first else None, cfg, durability="sync")
