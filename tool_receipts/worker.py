@@ -56,6 +56,15 @@ def work(folder: Path, case: str, phase: str):
             flow.start()
             flow.reply(review_id=flow.pending()[0]["review_id"], approve=True)
             raise RuntimeError("worker did not stop at the expected boundary")
+        if phase == "confirm":
+            current = flow.ledger.get(req)
+            receipt = desk.find_one(req)
+            flow.ledger.reconcile(
+                req,
+                attempt=current.attempt,
+                result=receipt,
+                evidence=f"desk/label-{receipt['label']}",
+            )
         deadline = time.monotonic() + 5
         while True:
             try:
