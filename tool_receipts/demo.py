@@ -6,6 +6,11 @@ import os
 import subprocess
 import sys
 
+from .audit import verify
+from .ledger import Ledger
+from .printer import LabelDesk
+from .worker import request
+
 
 def launch(folder, case, phase):
     env = {**os.environ, "LANGSMITH_TRACING": "false", "LANGCHAIN_TRACING_V2": "false"}
@@ -19,3 +24,21 @@ def launch(folder, case, phase):
     if code != expected:
         raise RuntimeError(f"{case} / {phase} exited with {code} (expected {expected})")
     return code
+
+
+def snapshot(folder, case, phase, code):
+    desk = LabelDesk(folder / "receiver.sqlite", keyed=case == "keyed")
+    row = {
+        "phase": phase,
+        "exit": code,
+        "requests": len(desk.requests()),
+        "labels": desk.labels(),
+        "status": "unguarded",
+        "events": [],
+    }
+    if case != "control":
+        ledger = Ledger(folder / "receipts.sqlite")
+        entry = verify(ledger, request())
+        row["events"] = [event["kind"] for event in ledger.events(request())]
+        row["status"] = entry.status
+    return row
