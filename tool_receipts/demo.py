@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import os
 import subprocess
 import sys
@@ -66,3 +68,24 @@ def experiment(root, case):
     if case == "manual" and log[1]["status"] != "uncertain":
         raise RuntimeError("retry should have stopped")
     return log
+
+
+def matrix(directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True)
+    runs = {}
+    for case in ("control", "keyed", "manual", "saved"):
+        runs[case] = experiment(directory, case)
+        last = runs[case][-1]
+        print(
+            f"{case:8}   requests {last['requests']}   labels {len(last['labels'])}   {last['status']}",
+            flush=True,
+        )
+    (directory / "runs.json").write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8")
+    return runs
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="a new folder for the four experiments")
+    matrix(parser.parse_args().directory)
