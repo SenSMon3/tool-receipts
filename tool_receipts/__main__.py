@@ -20,6 +20,10 @@ def handle(args):
             flow.start()
         elif not flow.snapshot().values:
             raise Conflict("start the request first")
+        elif args.command in ("allow", "deny"):
+            flow.reply(review_id=args.review_id, approve=args.command == "allow")
+        elif args.command == "resume":
+            flow.resume()
         current = flow.ledger.get(req)
         details = {
             "identity": req.identity,
@@ -33,7 +37,8 @@ def handle(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("start", "status"))
+    parser.add_argument("command", choices=("start", "status", "allow", "deny", "resume"))
+    parser.add_argument("--review-id", help="copy the ID from the reviewed request")
     parser.add_argument("directory", type=Path)
     parser.add_argument("--task", default="pack-17")
     parser.add_argument("--order", default="A104")
