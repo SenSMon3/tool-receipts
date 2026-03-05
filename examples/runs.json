@@ -1,0 +1,136 @@
+{
+  "control": [
+    {
+      "phase": "interrupt",
+      "exit": 86,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "unguarded",
+      "events": []
+    },
+    {
+      "phase": "recover",
+      "exit": 0,
+      "requests": 2,
+      "labels": [
+        1,
+        2
+      ],
+      "status": "unguarded",
+      "events": []
+    }
+  ],
+  "keyed": [
+    {
+      "phase": "interrupt",
+      "exit": 86,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "running",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed"
+      ]
+    },
+    {
+      "phase": "recover",
+      "exit": 0,
+      "requests": 2,
+      "labels": [
+        1
+      ],
+      "status": "done",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed",
+        "reclaimed",
+        "completed"
+      ]
+    }
+  ],
+  "manual": [
+    {
+      "phase": "interrupt",
+      "exit": 86,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "running",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed"
+      ]
+    },
+    {
+      "phase": "recover",
+      "exit": 12,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "uncertain",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed",
+        "lease_lost"
+      ]
+    },
+    {
+      "phase": "confirm",
+      "exit": 0,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "done",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed",
+        "lease_lost",
+        "reconciled"
+      ]
+    }
+  ],
+  "saved": [
+    {
+      "phase": "interrupt",
+      "exit": 87,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "done",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed",
+        "completed"
+      ]
+    },
+    {
+      "phase": "recover",
+      "exit": 0,
+      "requests": 1,
+      "labels": [
+        1
+      ],
+      "status": "done",
+      "events": [
+        "proposed",
+        "approved",
+        "claimed",
+        "completed"
+      ]
+    }
+  ]
+}
