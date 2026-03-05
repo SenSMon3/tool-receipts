@@ -25,3 +25,8 @@ def test_answer(tmp_path, capsys, action, status):
     assert main([action, folder]) == 1
     assert main([action, folder, "--review-id", question["review_id"]]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == status
+
+
+def test_event_log(tmp_path, capsys):
+    main(["start", str(tmp_path), "--events"])
+    assert json.loads(capsys.readouterr().out)["events"][0]["kind"] == "proposed"

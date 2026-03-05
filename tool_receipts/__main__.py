@@ -32,6 +32,8 @@ def handle(args):
             "review": flow.pending(),
             "result": current.result,
         }
+        if args.events:
+            details["events"] = flow.ledger.events(req)
         return details
 
 
@@ -42,6 +44,7 @@ def main(argv=None):
     parser.add_argument("directory", type=Path)
     parser.add_argument("--task", default="pack-17")
     parser.add_argument("--order", default="A104")
+    parser.add_argument("--events", action="store_true")
     args = parser.parse_args(argv)
     try:
         print(json.dumps(handle(args), indent=2, ensure_ascii=False))
