@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool receipts · Recovery log</title>
+<style>
+:root{--ink:#202834;--muted:#586679;--line:#d4dbe0;--blue:#204fc4;--pass:#12684e;--warn:#ae4117;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f6;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:32px 36px 36px}
+header,.split,.summary{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid var(--line)}
+strong{font-weight:630}
+.logo{display:flex;align-items:center;gap:10px;font-size:17px;letter-spacing:-.4px}
+.small,code,.num,.kicker{font-family:ui-monospace,Consolas,monospace}
+.kicker{letter-spacing:1px;font-size:12px;color:var(--muted)}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-1px;font-weight:620;line-height:1.18;margin:26px 0 8px}
+p{margin:0;color:var(--muted);max-width:72ch}
+button{color:inherit;font:inherit;background:transparent;border:none;cursor:pointer}
+button:focus-visible{outline:3px solid #659ad4;outline-offset:2px}
+#cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:24px 0 18px}
+#cases button{border:1px solid var(--line);border-radius:10px;background:white;text-align:left;padding:15px 18px;display:grid;gap:5px}
+#cases button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#f9fbff}
+#cases button:hover{border-color:var(--blue)}
+.num{color:var(--pass);font-size:23px;letter-spacing:-.8px}
+.small{font-size:13px;color:var(--muted)}
+.bad{color:var(--warn)}
+</style>
+<main>
+<header><strong class="logo"><svg width="23" height="26" viewBox="0 0 23 26" fill="none" aria-hidden="true"><path d="M2 1h19v23l-5-3-4 3-5-3-5 3z" fill="#204fc4"/><path d="M6 7h11M6 11h11M6 15h6" stroke="white" stroke-width="2"/></svg>tool-receipts</strong><span class="kicker">LANGGRAPH / SQLITE</span></header>
+<h1>Did the label print twice?</h1>
+<p>The worker stops after the label service commits, before the graph saves its result.</p>
+<nav id="cases" aria-label="Recovery methods"></nav>
+</main>
+<script id="runs" type="application/json">%%RUNS%%</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const runs=JSON.parse($("runs").textContent);
+const names={
+  control:["Graph only","The graph runs the node again. The label service treats the second call as a new job."],
+  keyed:["Receiver key","The worker sends the same key again. The service returns the label it already issued."],
+  manual:["Manual check","The service has no key support. The worker waits for a lookup before it records the result."],
+  saved:["Saved receipt","The worker stopped after saving a receipt. On restart it reads that result and skips the service."]
+};
+function count(n,unit){return n+" "+unit+(n===1?"":"s")}
+for(const [id,steps] of Object.entries(runs)){
+  const last=steps[steps.length-1];
+  const button=document.createElement("button");
+  button.dataset.case=id;
+  for (const [tag,value,style] of [
+    ["strong",names[id][0],""],
+    ["span",count(last.labels.length,"label"),last.labels.length>1?"num bad":"num"],
+    ["span",count(last.requests,"request"),"small"]]){
+    const item=document.createElement(tag);
+    item.textContent=value;item.className=style;button.append(item)
+  }
+  $("cases").append(button);
+}
