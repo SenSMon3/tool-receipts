@@ -25,12 +25,37 @@ button:focus-visible{outline:3px solid #659ad4;outline-offset:2px}
 .num{color:var(--pass);font-size:23px;letter-spacing:-.8px}
 .small{font-size:13px;color:var(--muted)}
 .bad{color:var(--warn)}
+article{padding:22px 26px 18px;border-radius:12px;border:1px solid var(--line);background:var(--paper)}
+h2{font-weight:620;font-size:21px;margin:0;letter-spacing:-.35px}
+#reason{margin:4px 0 18px}
+#steps{display:flex;flex-wrap:wrap;gap:7px}
+#steps button{padding:7px 11px;border-radius:6px;border:1px solid var(--line);font-size:14px}
+#steps button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#diagram{display:grid;grid-template-columns:repeat(3,1fr);column-gap:34px;margin-top:20px}
+.node{position:relative;background:#f1f4f7;border-radius:8px;padding:14px 16px}
+.node strong{font-size:17px;font-weight:600;display:block;overflow-wrap:anywhere;margin-top:3px}
+.node:not(:last-child):after{content:"→";position:absolute;left:100%;width:34px;top:calc(50% - 16px);text-align:center;font-size:22px;color:#687a8e}
+#events{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:17px;border-top:1px solid var(--line);margin-top:20px;color:var(--muted)}
+#events code{background:#edf2fc;padding:3px 7px;color:#29498c;border-radius:5px;font-size:13px}
+footer{font-size:13px;color:var(--muted);margin-top:14px}
 </style>
 <main>
 <header><strong class="logo"><svg width="23" height="26" viewBox="0 0 23 26" fill="none" aria-hidden="true"><path d="M2 1h19v23l-5-3-4 3-5-3-5 3z" fill="#204fc4"/><path d="M6 7h11M6 11h11M6 15h6" stroke="white" stroke-width="2"/></svg>tool-receipts</strong><span class="kicker">LANGGRAPH / SQLITE</span></header>
 <h1>Did the label print twice?</h1>
 <p>The worker stops after the label service commits, before the graph saves its result.</p>
 <nav id="cases" aria-label="Recovery methods"></nav>
+<article>
+<div class="split"><h2 id="name"></h2><span class="kicker" id="exit"></span></div>
+<p id="reason"></p>
+<div id="steps" role="group" aria-label="Observed phases"></div>
+<div id="diagram" aria-live="polite">
+  <div class="node"><span class="kicker">WORKER</span><strong id="worker"></strong></div>
+  <div class="node"><span class="kicker">RECEIPT</span><strong id="receipt"></strong></div>
+  <div class="node"><span class="kicker">LABEL SERVICE</span><strong id="output"></strong></div>
+</div>
+<div id="events" aria-label="Ledger journal"></div>
+</article>
+<footer>All requests go to a local SQLite service. Each printed label is one committed row.</footer>
 </main>
 <script id="runs" type="application/json">%%RUNS%%</script>
 <script>
@@ -55,5 +80,34 @@ for(const [id,steps] of Object.entries(runs)){
     const item=document.createElement(tag);
     item.textContent=value;item.className=style;button.append(item)
   }
+  button.onclick=()=>select(id,id==="manual"?1:steps.length-1);
   $("cases").append(button);
 }
+function select(id,n){
+  const steps=runs[id], row=steps[n];
+  for(const b of $("cases").children)b.setAttribute("aria-pressed",b.dataset.case===id);
+  $("name").textContent=names[id][0];
+  $("reason").textContent=names[id][1];
+  $("steps").replaceChildren();
+  const labels={interrupt:"At crash",recover:"After restart",confirm:"After lookup"};
+  steps.forEach((item,i)=>{
+    const b=document.createElement("button");
+    b.textContent=labels[item.phase];
+    b.setAttribute("aria-pressed",i===n);
+    b.onclick=()=>{select(id,i);$("steps").children[i].focus()};
+    $("steps").append(b);
+  });
+  $("exit").textContent="PROCESS EXIT "+row.exit;
+  $("worker").textContent=({86:"Stopped after print",87:"Stopped after save",12:"Waiting for review",0:"Finished"})[row.exit];
+  $("receipt").textContent=({unguarded:"No receipt",running:"Lease held",done:"Result stored",uncertain:"Needs review"})[row.status];
+  $("output").textContent=count(row.requests,"request")+" / "+count(row.labels.length,"label");
+  $("output").className=row.labels.length>1?"bad":"";
+  $("events").replaceChildren();
+  if(!row.events.length)$("events").textContent="No journal in the control case.";
+  row.events.forEach((kind,i)=>{
+    if(i)$("events").append("→");
+    const badge=document.createElement("code");
+    badge.textContent=kind;$("events").append(badge);
+  });
+}
+select("keyed",1);
