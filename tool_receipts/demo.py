@@ -82,6 +82,9 @@ def matrix(directory):
             flush=True,
         )
     (directory / "runs.json").write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8")
+    from .viewer import render
+
+    (directory / "index.html").write_text(render(runs), encoding="utf-8")
     return runs
 
 

@@ -14,3 +14,10 @@ def test_reject_incomplete_observations():
     sample["control"].reverse()
     with pytest.raises(ValueError):
         viewer.payload(sample)
+
+
+def test_safe_embedding():
+    sample = fixture()
+    sample["manual"][-1]["events"].append("</script>")
+    assert "</script>" not in viewer.payload(sample)
+    assert "%%RUNS%%" not in viewer.render(sample)
