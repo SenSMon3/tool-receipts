@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool receipts · Recovery log</title>
+<style>
+:root{--ink:#202834;--muted:#586679;--line:#d4dbe0;--blue:#204fc4;--pass:#12684e;--warn:#ae4117;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f6;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:32px 36px 36px}
+header,.split,.summary{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid var(--line)}
+strong{font-weight:630}
+.logo{display:flex;align-items:center;gap:10px;font-size:17px;letter-spacing:-.4px}
+.small,code,.num,.kicker{font-family:ui-monospace,Consolas,monospace}
+.kicker{letter-spacing:1px;font-size:12px;color:var(--muted)}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-1px;font-weight:620;line-height:1.18;margin:26px 0 8px}
+p{margin:0;color:var(--muted);max-width:72ch}
+button{color:inherit;font:inherit;background:transparent;border:none;cursor:pointer}
+button:focus-visible{outline:3px solid #659ad4;outline-offset:2px}
+#cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:24px 0 18px}
+#cases button{border:1px solid var(--line);border-radius:10px;background:white;text-align:left;padding:15px 18px;display:grid;gap:5px}
+#cases button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#f9fbff}
+#cases button:hover{border-color:var(--blue)}
+.num{color:var(--pass);font-size:23px;letter-spacing:-.8px}
+.small{font-size:13px;color:var(--muted)}
+.bad{color:var(--warn)}
+article{padding:22px 26px 18px;border-radius:12px;border:1px solid var(--line);background:var(--paper)}
+h2{font-weight:620;font-size:21px;margin:0;letter-spacing:-.35px}
+#reason{margin:4px 0 18px}
+#steps{display:flex;flex-wrap:wrap;gap:7px}
+#steps button{padding:7px 11px;border-radius:6px;border:1px solid var(--line);font-size:14px}
+#steps button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#diagram{display:grid;grid-template-columns:repeat(3,1fr);column-gap:34px;margin-top:20px}
+.node{position:relative;background:#f1f4f7;border-radius:8px;padding:14px 16px}
+.node strong{font-size:17px;font-weight:600;display:block;overflow-wrap:anywhere;margin-top:3px}
+.node:not(:last-child):after{content:"→";position:absolute;left:100%;width:34px;top:calc(50% - 16px);text-align:center;font-size:22px;color:#687a8e}
+#events{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:17px;border-top:1px solid var(--line);margin-top:20px;color:var(--muted)}
+#events code{background:#edf2fc;padding:3px 7px;color:#29498c;border-radius:5px;font-size:13px}
+footer{font-size:13px;color:var(--muted);margin-top:14px}
+@media(max-width:810px){
+  main{padding:22px 18px}
+  #cases{grid-template-columns:1fr 1fr}
+  #cases button{padding:12px;gap:2px}
+  #cases strong{font-size:14px}
+  article{padding:18px}
+  .num{font-size:20px}
+  .node{padding:12px}
+  #steps button{min-height:42px}
+}
+@media(max-width:590px){
+  #diagram{grid-template-columns:1fr;row-gap:18px}
+  .node:not(:last-child):after{content:"↓";left:calc(50% - 14px);top:calc(100% - 7px);font-size:20px}
+  .node{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+  .node strong{margin:0;font-size:16px}
+  main{padding:14px}
+  .small{font-size:12px}
+  .kicker{font-size:11px}
+  header{gap:6px}
+  #cases button{padding:10px}
+  #events code{font-size:12px}
+}
+</style>
+<main>
+<header><strong class="logo"><svg width="23" height="26" viewBox="0 0 23 26" fill="none" aria-hidden="true"><path d="M2 1h19v23l-5-3-4 3-5-3-5 3z" fill="#204fc4"/><path d="M6 7h11M6 11h11M6 15h6" stroke="white" stroke-width="2"/></svg>tool-receipts</strong><span class="kicker">LANGGRAPH / SQLITE</span></header>
+<h1>Did the label print twice?</h1>
+<p>The worker stops after the label service commits, before the graph saves its result.</p>
+<nav id="cases" aria-label="Recovery methods"></nav>
+<article>
+<div class="split"><h2 id="name"></h2><span class="kicker" id="exit"></span></div>
+<p id="reason"></p>
+<div id="steps" role="group" aria-label="Observed phases"></div>
+<div id="diagram" aria-live="polite">
+  <div class="node"><span class="kicker">WORKER</span><strong id="worker"></strong></div>
+  <div class="node"><span class="kicker">RECEIPT</span><strong id="receipt"></strong></div>
+  <div class="node"><span class="kicker">LABEL SERVICE</span><strong id="output"></strong></div>
+</div>
+<div id="events" aria-label="Ledger journal"></div>
+</article>
+<footer>All requests go to a local SQLite service. Each printed label is one committed row.</footer>
+</main>
+<script id="runs" type="application/json">{"control":[{"phase":"interrupt","exit":86,"requests":1,"labels":[1],"status":"unguarded","events":[]},{"phase":"recover","exit":0,"requests":2,"labels":[1,2],"status":"unguarded","events":[]}],"keyed":[{"phase":"interrupt","exit":86,"requests":1,"labels":[1],"status":"running","events":["proposed","approved","claimed"]},{"phase":"recover","exit":0,"requests":2,"labels":[1],"status":"done","events":["proposed","approved","claimed","reclaimed","completed"]}],"manual":[{"phase":"interrupt","exit":86,"requests":1,"labels":[1],"status":"running","events":["proposed","approved","claimed"]},{"phase":"recover","exit":12,"requests":1,"labels":[1],"status":"uncertain","events":["proposed","approved","claimed","lease_lost"]},{"phase":"confirm","exit":0,"requests":1,"labels":[1],"status":"done","events":["proposed","approved","claimed","lease_lost","reconciled"]}],"saved":[{"phase":"interrupt","exit":87,"requests":1,"labels":[1],"status":"done","events":["proposed","approved","claimed","completed"]},{"phase":"recover","exit":0,"requests":1,"labels":[1],"status":"done","events":["proposed","approved","claimed","completed"]}]}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const runs=JSON.parse($("runs").textContent);
+const names={
+  control:["Graph only","The graph runs the node again. The label service treats the second call as a new job."],
+  keyed:["Receiver key","The worker sends the same key again. The service returns the label it already issued."],
+  manual:["Manual check","The service has no key support. The worker waits for a lookup before it records the result."],
+  saved:["Saved receipt","The worker stopped after saving a receipt. On restart it reads that result and skips the service."]
+};
+function count(n,unit){return n+" "+unit+(n===1?"":"s")}
+for(const [id,steps] of Object.entries(runs)){
+  const last=steps[steps.length-1];
+  const button=document.createElement("button");
+  button.dataset.case=id;
+  for (const [tag,value,style] of [
+    ["strong",names[id][0],""],
+    ["span",count(last.labels.length,"label"),last.labels.length>1?"num bad":"num"],
+    ["span",count(last.requests,"request"),"small"]]){
+    const item=document.createElement(tag);
+    item.textContent=value;item.className=style;button.append(item)
+  }
+  button.onclick=()=>select(id,id==="manual"?1:steps.length-1);
+  $("cases").append(button);
+}
+function select(id,n){
+  const steps=runs[id], row=steps[n];
+  for(const b of $("cases").children)b.setAttribute("aria-pressed",b.dataset.case===id);
+  $("name").textContent=names[id][0];
+  $("reason").textContent=names[id][1];
+  $("steps").replaceChildren();
+  const labels={interrupt:"At crash",recover:"After restart",confirm:"After lookup"};
+  steps.forEach((item,i)=>{
+    const b=document.createElement("button");
+    b.textContent=labels[item.phase];
+    b.setAttribute("aria-pressed",i===n);
+    b.onclick=()=>{select(id,i);$("steps").children[i].focus()};
+    $("steps").append(b);
+  });
+  $("exit").textContent="PROCESS EXIT "+row.exit;
+  $("worker").textContent=({86:"Stopped after print",87:"Stopped after save",12:"Waiting for review",0:"Finished"})[row.exit];
+  $("receipt").textContent=({unguarded:"No receipt",running:"Lease held",done:"Result stored",uncertain:"Needs review"})[row.status];
+  $("output").textContent=count(row.requests,"request")+" / "+count(row.labels.length,"label");
+  $("output").className=row.labels.length>1?"bad":"";
+  $("events").replaceChildren();
+  if(!row.events.length)$("events").textContent="No journal in the control case.";
+  row.events.forEach((kind,i)=>{
+    if(i)$("events").append("→");
+    const badge=document.createElement("code");
+    badge.textContent=kind;$("events").append(badge);
+  });
+}
+select("keyed",1);
+</script>
+</html>
