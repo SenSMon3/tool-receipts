@@ -28,3 +28,35 @@ Nine short-lived worker processes run four cases. A label is a committed row in 
 In the first three cases the child exits with 86 after the service commits. In the fourth it exits with 87 after the local receipt commits. The parent checks exit codes, counts and journal states. Compare `trial.local/runs.json` with the [saved run](examples/runs.json), or open `trial.local/index.html`.
 
 The graph-only case isolates delivery without an approval node. The others use a LangGraph interrupt and a scripted yes for the example order.
+
+## Review one request
+
+~~~sh
+python -m tool_receipts start desk.local
+python -m tool_receipts status desk.local --events
+~~~
+
+Check the order, then copy the `review_id` from the prompt into the next command.
+
+~~~sh
+python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
+python -m tool_receipts resume desk.local --events
+~~~
+
+Use `deny` to reject a pending request. Pass the same `--task` and `--order` to every command if you change the defaults. Reusing a task ID with different arguments is a conflict. The review ID binds the response to the displayed data. Authenticate the reviewer in your application.
+
+## Use the ledger on its own
+
+~~~python
+from tool_receipts import Action, Ledger, execute
+from tool_receipts.printer import LabelDesk
+
+job = Action("west", "shipment-12", "label", {"order": "A104"})
+desk = LabelDesk("labels.sqlite")
+ledger = Ledger("receipts.sqlite")
+ledger.propose(job, keyed=desk.keyed)
+ledger.decide(job, approve=True)  # the caller has approved this exact job
+print(execute(ledger, job, desk).result)
+~~~
+
+The [receiver protocol](tool_receipts/runner.py) has a tool name, a boolean `keyed` flag and a `send` method. Set the flag only if the receiver stores the key and result atomically with the effect and retains them for the entire retry window. The key must identify one business operation across all attempts.
