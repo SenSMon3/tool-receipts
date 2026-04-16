@@ -60,3 +60,14 @@ print(execute(ledger, job, desk).result)
 ~~~
 
 The [receiver protocol](tool_receipts/runner.py) has a tool name, a boolean `keyed` flag and a `send` method. Set the flag only if the receiver stores the key and result atomically with the effect and retains them for the entire retry window. The key must identify one business operation across all attempts.
+
+## Failure boundaries
+
+- [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) keeps the pending node in `graph.sqlite`. Review and delivery run in different nodes. The worker waits for synchronous checkpoints between steps.
+- [The ledger](tool_receipts/ledger.py) holds a write lock just long enough to claim a lease. Tool I/O happens outside it. A stale worker cannot overwrite a newer receipt. It could still reach the external service, so that service must enforce key uniqueness for automatic retries.
+- After an unkeyed timeout, `reconcile` records a confirmed result. `clear_for_retry` requires independent confirmation that the old call never took effect and cannot do so later. An empty lookup alone is insufficient.
+- This example assumes one coordinator per graph thread, local disks and a stable wall clock. Use a trusted directory. Checkpoints, review data and tool replies can contain private information. The core has no expiry or retention job.
+
+Run `python -m pytest -q` for the fast suite. Set `RUN_CRASH_LAB=1` to include the process exits. [The state tests](tests/test_audit.py) also cover 54 three-step histories, including lost responses and lease expiry.
+
+[Durable execution in LangGraph](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite checkpointer](https://pypi.org/project/langgraph-checkpoint-sqlite/)
