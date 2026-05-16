@@ -1,11 +1,14 @@
 # tool-receipts
 
+[简体中文](README.zh-CN.md)
 
-A label service commits a print job. The worker dies before LangGraph saves the result. Does a restart print the label twice?
+The printer accepted a shipping label, then the worker crashed. Will LangGraph print it again on restart?
 
-[Open the recovery log](https://sensmon3.github.io/tool-receipts/) or download the [offline page](docs/index.html).
+<p align="center">
+  <a href="https://sensmon3.github.io/tool-receipts/"><img src="docs/retry.svg" width="490" alt="Two requests with the same key return a single shipping label."></a>
+</p>
 
-[![The same key sent twice produced one label](docs/review.png)](https://sensmon3.github.io/tool-receipts/)
+[Try the four recovery paths](https://sensmon3.github.io/tool-receipts/) · [Offline demo](docs/index.html)
 
 ## Run the experiment
 

@@ -1,0 +1,76 @@
+# tool-receipts
+
+[English](README.md)
+
+打印服务已经接单，工作进程却在 LangGraph 存下结果之前退出。重启后再跑一次，会多打印一张面单吗？
+
+<p align="center">
+  <a href="https://sensmon3.github.io/tool-receipts/?lang=zh"><img src="docs/retry.svg" width="490" alt="打印进程重启后沿用同一个键，两次请求只出一张面单。"></a>
+</p>
+
+[试试四种恢复方式](https://sensmon3.github.io/tool-receipts/?lang=zh) · [离线演示](docs/index.html)
+
+## 跑一次故障实验
+
+使用 Python 3.10 及以上版本，输出目录选一个还没用过的新路径。
+
+~~~sh
+python -m pip install -e ".[graph,test]"
+python -m tool_receipts.demo trial.local
+~~~
+
+实验会先后启动九个短时工作进程，跑完下面四种情况。打印服务用独立的 SQLite 数据库模拟，每写入一条记录就算打出一张面单。全程在本机运行，不需要打印机、模型或密钥。
+
+| 恢复方式 | 请求次数 | 面单数 | 重启后发生了什么 |
+| --- | ---: | ---: | --- |
+| 只靠图检查点 | 2 | 2 | 打印服务把重试当成了新任务。 |
+| 接收端去重 | 2 | 1 | 同一个幂等键，返回原来的面单。 |
+| 人工核实 | 1 | 1 | 暂停重试，单独查询订单并补记结果。 |
+| 读取本地回执 | 1 | 1 | 节点直接返回已保存的结果。 |
+
+前三组都在打印服务提交后以状态码 86 退出。第四组会先保存本地回执，再以状态码 87 退出。父进程检查退出码、请求与面单数量以及日志状态。可以把 `trial.local/runs.json` 和[已保存的结果](examples/runs.json)对比，或者打开 `trial.local/index.html`。
+
+第一组省去了审批节点，单看重复投递的影响。其余三组使用 LangGraph 的中断机制，示例脚本会自动批准这笔订单。
+
+## 自己审批一次
+
+~~~sh
+python -m tool_receipts start desk.local
+python -m tool_receipts status desk.local --events
+~~~
+
+核对订单后，把提示中的 `review_id` 填到下一条命令中。
+
+~~~sh
+python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
+python -m tool_receipts resume desk.local --events
+~~~
+
+要拒绝待审请求，用 `deny`。修改过默认值时，每条命令都要带上相同的 `--task` 和 `--order`。任务 ID 相同但参数不同会引发冲突。审批 ID 把决定绑定到当时展示的内容，审批人的身份需要由接入方验证。
+
+## 单独使用回执账本
+
+~~~python
+from tool_receipts import Action, Ledger, execute
+from tool_receipts.printer import LabelDesk
+
+job = Action("west", "shipment-12", "label", {"order": "A104"})
+desk = LabelDesk("labels.sqlite")
+ledger = Ledger("receipts.sqlite")
+ledger.propose(job, keyed=desk.keyed)
+ledger.decide(job, approve=True)  # the caller has approved this exact job
+print(execute(ledger, job, desk).result)
+~~~
+
+[接收端接口](tool_receipts/runner.py)包含工具名、布尔值 `keyed` 和 `send` 方法。只有当服务能把操作、幂等键和结果一起原子写入，并一直保存到重试窗口结束时，才应该启用 `keyed`。同一笔业务的每次重试都要使用同一个键。
+
+## 出错后能恢复到哪一步
+
+- [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) 在 `graph.sqlite` 中保存待执行节点。审批和投递分属两个节点，每一步都等检查点同步写完再继续。
+- [账本](tool_receipts/ledger.py)领取租约时短暂持有写锁，调用工具时已经释放。旧进程无法覆盖新回执，却仍可能调用外部服务，所以自动重试依赖接收端去重。
+- 当接收端不支持幂等键且请求超时，用 `reconcile` 补记核实过的结果。只有独立确认上一次调用没有生效、以后也不会生效，才能用 `clear_for_retry`。单次查不到记录还不够。
+- 示例假设每个图线程只有一个协调者，使用本地磁盘，系统时钟稳定。检查点、审批记录和工具回复可能含有私密内容，请放在可信目录。核心库不会自动清理过期数据。
+
+运行 `python -m pytest -q` 执行快速测试。设置 `RUN_CRASH_LAB=1` 后也会测试进程退出。[状态测试](tests/test_audit.py)覆盖 54 种三步操作序列，包括响应丢失和租约到期。
+
+[LangGraph 持久化执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite 检查点](https://pypi.org/project/langgraph-checkpoint-sqlite/)

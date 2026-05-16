@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tool receipts · Recovery log</title>
+<title data-cn="工具回执 · 恢复记录">Tool receipts · Recovery log</title>
 <style>
 :root{--ink:#202834;--muted:#586679;--line:#d4dbe0;--blue:#204fc4;--pass:#12684e;--warn:#ae4117;--paper:#fff}
 *{box-sizing:border-box}
@@ -60,78 +60,415 @@ footer{font-size:13px;color:var(--muted);margin-top:14px}
   #cases button{padding:10px}
   #events code{font-size:12px}
 }
+main { padding-block:22px 35px }
+header{min-height:48px}
+.tools,.machine figcaption,.opening,.playback {display:flex;align-items:center;gap:15px}
+.tools a {color:var(--muted);text-decoration:none;font-size:14px}
+.opening {margin:26px 0 20px;display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:baseline}
+.opening .kicker {color:var(--blue);font-weight:650;grid-column:1/-1}
+.opening h1 {margin:0;font-size:clamp(30px,3.28vw,46px);letter-spacing:-.052em;line-height:1.13}
+.opening p {font-size:16px;justify-self:end;max-width:47ch}
+.machine {
+  margin:0; border:1px solid #c4cfdf; border-radius:16px; padding:16px 23px 13px;
+  background:radial-gradient(#9db6de55 1.05px,transparent 1.2px) center 0 / 18px 18px,linear-gradient(150deg,#f9fbff,#e9eeff);
+}
+.machine svg {display:block;width:min(100%,744px);margin:auto;height:auto}
+.machine figcaption {min-height:38px;justify-content:space-between;gap:8px;color:#233b57;font-size:14px;border-top:1px solid #c3cfe7;padding-top:13px;margin-top:10px}
+.playback {font-weight:600}
+#motion, #steps button {border:1px solid #b0c2e6;background:#fff;border-radius:8px;min-width:80px;padding:8px 11px;color:#20457d;font-size:14px;font-weight:600}
+#steps button[aria-pressed=true] {background:var(--ink);color:white;border-color:var(--ink)}
+#motion:hover,#steps button[aria-pressed=false]:hover {background:#e0eaff}
+#cases {margin-block:15px 22px}
+#cases button {position:relative;padding:15px 17px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+#cases button strong {width:100%;font-size:16px}
+#cases button::after {content:"";width:10px;height:10px;border-radius:50%;position:absolute;right:14px;top:21px;border:1px solid #bdc4d1}
+#cases button[aria-pressed=true]::after {background:#3464e8;border-color:var(--blue);box-shadow:inset 0 0 0 2px white}
+#cases .num {font-weight:650;font-size:20px}
+summary {cursor:pointer;color:#29498c;font-size:15px;font-weight:600}
+details {padding-block:17px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+details article {margin-top:14px}
+@media(max-width:980px) {
+ .opening {display:block}
+ .opening h1 {margin:6px 0 7px}
+ .opening p {justify-self:start;max-width:none}
+ #cases button::after {display:none}
+ #cases button {gap:2px 10px;padding:13px}
+}
+@media(max-width:730px) {
+ .machine {padding:12px 10px}
+ .machine figcaption {flex-wrap:wrap;justify-content:center;gap:11px}
+ .opening {margin:20px 0 15px}
+ .opening p {font-size:14px}
+ .playback {gap:10px}
+ #steps {width:100%;justify-content:center;gap:6px}
+ #motion,#steps button {font-size:13px;padding:7px;min-width:61px}
+ #cases {gap:9px;margin:12px 0 16px}
+ #cases button {padding:10px 11px;gap:2px 8px}
+ #cases button strong {font-size:14px}
+ #cases .num {font-size:16px}
+}
+@media(max-width:430px) {
+ .tools {gap:9px}
+ .tools a {font-size:12px}
+ .logo {font-size:15px}
+ .machine figcaption {font-size:13px}
+ #steps button {font-size:12px;min-width:0;padding:7px 6px}
+ #cases button .small {font-size:11px}
+ #cases button {flex-direction:column;gap:3px}
+ .opening h1 {font-size:26px}
+}
+@media(max-width:349px){ .tools a {display:none} .machine figcaption {font-size:12px} #steps button {font-size:11px} }
+#language {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 52px; min-height: 34px; padding: 4px 10px;
+  font: 600 14px/1.35 system-ui, sans-serif; letter-spacing: normal;
+  color: inherit; border: 1px solid currentColor; background: transparent; border-radius: 7px; cursor: pointer;
+}
+#language:hover { background-color: color-mix(in srgb,currentColor 7%,transparent) }
+html:lang(zh-CN) :is(h1,h2,h3) { letter-spacing: -.02em; line-height: 1.25 }
+html:lang(zh-CN) :is(button, p, summary, .kicker, .eyebrow) { letter-spacing: normal }
 </style>
 <main>
-<header><strong class="logo"><svg width="23" height="26" viewBox="0 0 23 26" fill="none" aria-hidden="true"><path d="M2 1h19v23l-5-3-4 3-5-3-5 3z" fill="#204fc4"/><path d="M6 7h11M6 11h11M6 15h6" stroke="white" stroke-width="2"/></svg>tool-receipts</strong><span class="kicker">LANGGRAPH / SQLITE</span></header>
-<h1>Did the label print twice?</h1>
-<p>The worker stops after the label service commits, before the graph saves its result.</p>
-<nav id="cases" aria-label="Recovery methods"></nav>
+<header><strong class="logo"><svg width="23" height="26" viewBox="0 0 23 26" fill="none" aria-hidden="true"><path d="M2 1h19v23l-5-3-4 3-5-3-5 3z" fill="#204fc4"/><path d="M6 7h11M6 11h11M6 15h6" stroke="white" stroke-width="2"/></svg>tool-receipts</strong><div class="tools"><a href="https://github.com/SenSMon3/tool-receipts">GitHub ↗</a><button type="button" id="language" lang="zh-CN">中文</button></div></header>
+<section class="intro">
+  <div class="opening">
+    <div class="kicker" data-cn="LangGraph 工具调用 / 崩溃恢复">LangGraph / Tool recovery</div>
+    <h1 data-cn="重试会打两张吗？">One order. Two labels?</h1>
+    <p data-cn="打印完，进程就挂了。怎么重试？">The worker crashed after printing. How should it retry?</p>
+  </div>
+  <figure class="machine" aria-label="Print job replay" data-cn-label="面单打印回放">
+    <svg viewBox="0 0 445 165" stroke="#20324a" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <defs>
+        <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0v5" stroke="#8496c0" stroke-width="1.2"/></pattern>
+        <g id="ticket">
+          <path d="M0 0h63v48l-5-4-5 4-5-4-5 4-6-4-6 4-6-4-5 4-5-4-5 4-5-4-5 4Z" fill="#fffef4"/>
+          <path d="M8 10h17m5 0h7m-29 9v18m5-18v15m4-15v15m7-15v17m5-17v15m7-15v17m4-17v17m8-17v17m6-17v14" stroke-width="2"/>
+          <path d="M21 19v16m23-16v16" stroke-width="3.5"/>
+        </g>
+        <clipPath id="feed"><rect x="233" y="91" width="92" height="58"/></clipPath>
+      </defs>
+      <circle cx="273" cy="79" r="78" fill="#dfe5fc" stroke="none"/>
+      <path d="M10 134h427m-330 7H29m115-23h41m181 23h36" stroke="#99abd4" stroke-width="1.6"/>
+      <path d="M114 81h94m134 3h55v22" stroke-width="2" stroke-dasharray="3 6" stroke="#899aca"/>
+      <path d="M178 75l7 6-7 6m213-3 6 6 6-6" stroke="#7292bc"/>
+      <g id="bot">
+        <g id="beep" stroke="#6083ed" stroke-width="2"><path d="M58 22a10 10 0 0 1 18 0M51 19a17 17 0 0 1 32 0"/></g>
+        <g id="fault" stroke="#c8522b"><path d="M104 26l6-13m-1 20 13-6m-13 12 10 3"/></g>
+        <path d="M42 114v15h18v-16m13 0v16h18v-13" fill="#5777da"/>
+        <path d="M37 125h24v8H33v-4zm32 0h24l4 4v4H69z" fill="#20324a"/>
+        <rect x="21" y="83" width="22" height="25" rx="7" fill="#708ef1"/>
+        <path d="M93 91h11v-6h11v17h-11v-5H93Z" fill="#708ef1"/>
+        <path d="M42 72v38q0 8 8 8h35q9 0 9-8V72" fill="#fffdf3"/>
+        <path d="M64 100h11m-5-5v10" stroke-width="3.3"/>
+        <circle cx="61" cy="100" r="2.5" id="light" fill="#2fac8a"/>
+        <g id="visor">
+          <path d="M67 46V26"/><circle cx="67" cy="25" r="5" fill="#f7b64b"/>
+          <rect x="24" y="49" width="85" height="28" rx="6" fill="#6c83d3"/>
+          <rect x="30" y="37" width="73" height="51" rx="14" fill="#6083ed"/>
+          <rect x="36" y="43" width="61" height="37" rx="11" fill="#fefcf2"/>
+          <g id="eyes" stroke-width="5"><path d="M54 57v8m25-8v8"/><path d="M63 68q4 4 8 0" stroke-width="2"/></g>
+          <g id="crosses" stroke="#b34c36" stroke-width="3"><path d="M49 56l10 10m0-10L49 66m25-10 10 10m0-10L74 66"/></g>
+        </g>
+      </g>
+      <g id="parcel">
+        <rect x="-15" y="-10" width="30" height="20" rx="3" fill="#ffc968"/>
+        <path d="M-13-8 0 1 13-8"/>
+      </g>
+      <g id="thermal">
+        <path d="M211 63l16-19h87l21 19v51H211Z" fill="#aabcf2"/>
+        <path d="M233 47V23q0-8 9-8h70l-4 6v27" fill="#dbe3ff"/>
+        <path d="M248 48V26q0-11-8-11h51q10 1 10 11v22Z" fill="#fffef6"/>
+        <path d="M255 26h32m-32 7h24" stroke="#8394bd"/>
+        <rect x="209" y="59" width="128" height="66" rx="10" fill="#6286e7"/>
+        <rect x="215" y="66" width="116" height="51" rx="7" fill="#f8f8fa"/>
+        <path d="M226 77h22m7 0h5" stroke-width="3"/>
+        <circle cx="315" cy="77" r="4" id="led" fill="#66cfa5"/>
+        <rect x="230" y="87" width="87" height="13" rx="4" fill="#20324a"/>
+        <path d="M226 125v8h13v-8m69 0v8h13v-8" fill="#20324a"/>
+        <g clip-path="url(#feed)"><use href="#ticket" id="outputSlip" x="242" y="93"/></g>
+      </g>
+      <use href="#ticket" id="flight"/>
+      <g id="pile">
+        <g transform="translate(365 84) rotate(-5)"><use href="#ticket"/></g>
+        <g id="second" transform="translate(362 94) rotate(8)"><use href="#ticket"/></g>
+      </g>
+      <g id="counter">
+        <circle cx="400" cy="45" r="22" fill="#fffef5"/>
+        <text id="printed" x="400" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#20324a" stroke="none">1</text>
+      </g>
+      <g id="saved">
+        <circle cx="318" cy="37" r="17" fill="#128366"/><path d="M309 37l6 6 12-14" stroke="white" stroke-width="4"/>
+      </g>
+      <g id="lookup">
+        <circle cx="391" cy="97" r="17" fill="#e1f2ff" fill-opacity=".65" stroke-width="4"/><path d="M404 110l13 13" stroke-width="7"/>
+      </g>
+      <g id="stamp">
+        <rect x="120" y="38" width="66" height="27" rx="6" fill="#fff4d5"/>
+        <text id="key" x="153" y="56" fill="#20324a" font-size="13" font-weight="700" stroke="none" text-anchor="middle">ID 01</text>
+      </g>
+    </svg>
+    <figcaption><div class="playback"><button id="motion"></button><span id="story"></span></div>
+      <div id="steps" role="group" aria-label="Observed phases" data-cn-label="查看不同阶段"></div>
+    </figcaption>
+  </figure>
+</section>
+<nav id="cases" aria-label="Recovery methods" data-cn-label="选择恢复方式"></nav>
+<details><summary data-cn="查看恢复步骤和回执日志">Inspect the recovery log</summary>
 <article>
 <div class="split"><h2 id="name"></h2><span class="kicker" id="exit"></span></div>
 <p id="reason"></p>
-<div id="steps" role="group" aria-label="Observed phases"></div>
+
 <div id="diagram" aria-live="polite">
-  <div class="node"><span class="kicker">WORKER</span><strong id="worker"></strong></div>
-  <div class="node"><span class="kicker">RECEIPT</span><strong id="receipt"></strong></div>
-  <div class="node"><span class="kicker">LABEL SERVICE</span><strong id="output"></strong></div>
+  <div class="node"><span class="kicker" data-cn="工作进程">WORKER</span><strong id="worker"></strong></div>
+  <div class="node"><span class="kicker" data-cn="回执">RECEIPT</span><strong id="receipt"></strong></div>
+  <div class="node"><span class="kicker" data-cn="打印服务">LABEL SERVICE</span><strong id="output"></strong></div>
 </div>
-<div id="events" aria-label="Ledger journal"></div>
+<div id="events" aria-label="Ledger journal" data-cn-label="回执日志"></div>
 </article>
-<footer>All requests go to a local SQLite service. Each printed label is one committed row.</footer>
+<footer data-cn="回放数据来自本地 SQLite 实验。打印一张面单，对应数据库成功写入一行记录。">All requests go to a local SQLite service. Each printed label is one committed row.</footer>
+</details>
 </main>
 <script id="runs" type="application/json">%%RUNS%%</script>
 <script>
 "use strict";
-const $=id=>document.getElementById(id);
-const runs=JSON.parse($("runs").textContent);
-const names={
-  control:["Graph only","The graph runs the node again. The label service treats the second call as a new job."],
-  keyed:["Receiver key","The worker sends the same key again. The service returns the label it already issued."],
-  manual:["Manual check","The service has no key support. The worker waits for a lookup before it records the result."],
-  saved:["Saved receipt","The worker stopped after saving a receipt. On restart it reads that result and skips the service."]
-};
-function count(n,unit){return n+" "+unit+(n===1?"":"s")}
-for(const [id,steps] of Object.entries(runs)){
-  const last=steps[steps.length-1];
-  const button=document.createElement("button");
-  button.dataset.case=id;
-  for (const [tag,value,style] of [
-    ["strong",names[id][0],""],
-    ["span",count(last.labels.length,"label"),last.labels.length>1?"num bad":"num"],
-    ["span",count(last.requests,"request"),"small"]]){
-    const item=document.createElement(tag);
-    item.textContent=value;item.className=style;button.append(item)
+
+// The URL carries the language so a shared demo opens in the same language.
+const locale = (() => {
+  const url = new URL(location.href);
+  const button = document.getElementById("language");
+  let chinese = /^(?:cn|zh(?:[-_]cn|[-_]hans)?)$/i.test(url.searchParams.get("lang") || "");
+  const text = (en, zh) => chinese ? zh : en;
+  const pairs = [];
+  for (const [key, attr] of [["cn", null], ["cnLabel", "aria-label"], ["cnTitle", "title"]]) {
+    const dataAttr = key.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
+    for (const el of document.querySelectorAll("[data-" + dataAttr + "]")) {
+      const en = attr ? el.getAttribute(attr) : el.textContent;
+      pairs.push(() => {
+        const value = text(en, el.dataset[key]);
+        if (attr) el.setAttribute(attr, value);
+        else el.textContent = value;
+      });
+    }
   }
-  button.onclick=()=>select(id,id==="manual"?1:steps.length-1);
-  $("cases").append(button);
+
+  function apply() {
+    document.documentElement.lang = text("en", "zh-CN");
+    button.textContent = text("中文", "EN");
+    button.lang = text("zh-CN", "en");
+    button.setAttribute("aria-label", text("切换到简体中文", "Switch to English"));
+    button.title = button.getAttribute("aria-label");
+    for (const update of pairs) update();
+  }
+  button.addEventListener("click", () => {
+    chinese = !chinese;
+    const link = new URL(location.href);
+    link.searchParams.set("lang", text("en", "zh"));
+    // Some browsers restrict replaceState when the file is opened from disk.
+    try { history.replaceState(history.state, "", link.href); } catch { /* offline file */ }
+    apply();
+    document.dispatchEvent(new Event("languagechange"));
+  });
+  apply();
+  return { text, get zh() { return chinese; } };
+})();
+// One clock for the drawing and its caption. The page's recording stays untouched.
+function illustration(button, draw, duration = 8000) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let running = !reduce.matches;
+  let phase = running ? 0 : 1;
+  let handle = 0, origin = 0;
+  function tick(now) {
+    phase = (Math.max(0, now - origin) / duration) % 1;
+    draw(phase);
+    handle = requestAnimationFrame(tick);
+  }
+  function update() {
+    cancelAnimationFrame(handle);
+    const action = running ? locale.text("Pause", "暂停")
+      : phase >= 1 ? locale.text("Replay", "重播") : locale.text("Play", "播放");
+    button.textContent = action;
+    button.setAttribute("aria-label", action + locale.text(" animation", "动画"));
+    draw(phase);
+    if (running && !document.hidden) {
+      origin = performance.now() - phase * duration;
+      handle = requestAnimationFrame(tick);
+    }
+  }
+  function seek(fraction) {
+    running = false;
+    phase = Math.min(1, Math.max(0, fraction));
+    update();
+  }
+  button.addEventListener("click", () => {
+    running = !running;
+    if (running && phase >= 1) phase = 0;
+    update();
+  });
+  document.addEventListener("visibilitychange", update);
+  document.addEventListener("languagechange", update);
+  reduce.addEventListener("change", () => { if (reduce.matches) seek(1); });
+  return {
+    start(ms = duration) {
+      duration = ms;
+      phase = running ? 0 : 1;
+      update();
+    },
+    seek,
+    refresh: update
+  };
 }
-function select(id,n){
-  const steps=runs[id], row=steps[n];
-  for(const b of $("cases").children)b.setAttribute("aria-pressed",b.dataset.case===id);
-  $("name").textContent=names[id][0];
-  $("reason").textContent=names[id][1];
+const $ = id => document.getElementById(id);
+const t = locale.text;
+const runs = JSON.parse($("runs").textContent);
+const labels = {
+  interrupt: ["At crash", "进程退出时"], recover: ["After restart", "重启后"], confirm: ["After lookup", "核实后"]
+};
+const workers = {
+  86: ["Stopped after print", "打印后退出"], 87: ["Stopped after save", "保存回执后退出"],
+  12: ["Waiting for review", "等待核实"], 0: ["Finished", "已完成"]
+};
+const states = {
+  unguarded: ["No receipt", "无回执"], running: ["Lease held", "租约尚未到期"],
+  done: ["Result stored", "结果已保存"], uncertain: ["Needs review", "有待核实"]
+};
+const titles = {
+  control: ["Graph only", "只靠图检查点"],
+  keyed: ["Receiver key", "接收端去重"],
+  manual: ["Manual check", "人工核实"],
+  saved: ["Saved receipt", "读取本地回执"]
+};
+const reasons = {
+  control: ["The graph retries the node. The printer treats the second call as a new job.",
+    "图从检查点恢复后会再次执行这个节点。打印服务把第二次请求当成了新任务。"],
+  keyed: ["The second worker sends the same key. The printer returns the label it already issued.",
+    "重启后再发一次请求，幂等键保持不变。打印服务找到原来的面单，直接返回。"],
+  manual: ["The printer has no key support. Check the order before recording the result.",
+    "打印服务不支持幂等键。重启后先查订单，确认面单已经打过，再补记结果。"],
+  saved: ["The worker saved a receipt before it crashed. On restart it reads that result and skips the printer.",
+    "进程退出前已经保存回执。重启后直接读取结果，不再调用打印服务。"]
+};
+let method = "keyed", index = 1;
+const count = (n, unit) => t(n + " " + unit + (n === 1 ? "" : "s"),
+  n + (unit === "label" ? " 张面单" : " 次请求"));
+
+function draw(p) {
+  const current = runs[method][index];
+  const first = runs[method][0];
+  const onlyFirst = current.phase === "interrupt";
+  const twice = current.requests > first.requests;
+  const duplicate = current.labels.length > first.labels.length;
+  const manual = current.status === "uncertain";
+  const at = (start, end) => Math.max(0, Math.min(1, (p - start) / (end - start)));
+  const visible = (id, on) => $(id).style.visibility = on ? "visible" : "hidden";
+  const crashed = p >= .31 && (p < .51 || onlyFirst);
+  const sending = p >= .03 && p < .18 || (twice && p >= .52 && p < .69);
+  const secondJob = duplicate && p >= .69;
+  const feed = secondJob ? at(.69,.79) : at(.18,.29);
+  const release = secondJob ? at(.79,.9) : at(.29,.4);
+  const firstReady = p >= .4, secondReady = duplicate && p >= .9;
+  const qty = secondReady ? current.labels.length : firstReady ? first.labels.length : 0;
+  visible("parcel", sending);
+  $("parcel").setAttribute("transform", "translate(" + (115 + (p < .5 ? at(.03,.18) : at(.52,.69)) * 86) + " 81)");
+  visible("stamp", method === "keyed" && (sending || p >= .69));
+  $("key").textContent = t("Key A", "键 A");
+  visible("crosses", crashed);
+  visible("eyes", !crashed);
+  const reboot = onlyFirst ? 0 : Math.sin(Math.PI * at(.51,.61));
+  const blink = Math.max(Math.sin(Math.PI*at(.12,.145)),Math.sin(Math.PI*at(.91,.935)));
+  $("visor").setAttribute("transform", crashed ? "rotate(-10 67 75) translate(0 6)"
+    : "translate(0 "+(-4*reboot)+") rotate("+Math.sin(p*4*Math.PI)*1.5+" 67 75)");
+  $("eyes").setAttribute("transform","translate(0 "+(61*blink*.87)+") scale(1 "+(1-blink*.87)+")");
+  visible("beep",sending || reboot>.4);
+  visible("fault",crashed);
+  $("lookup").setAttribute("transform","translate("+(-14+13*Math.sin(p*21))+" "+(8*Math.cos(p*21))+")");
+  const printing = feed>0 && feed<1;
+  $("thermal").setAttribute("transform","translate("+(printing?1.3*Math.sin(p*200):0)+" 0)");
+  const hop = 30*Math.sin(Math.PI*release);
+  const tx = 242 + (secondJob?120:123)*release;
+  const ty = 93 + (secondJob?1:-9)*release-hop;
+  visible("flight",release>0 && release<1);
+  $("flight").setAttribute("transform","translate("+tx+" "+ty+") rotate("+((secondJob?8:-5)*release-hop*.24)+")");
+  $("light").setAttribute("fill", crashed ? "#ed8064" : "#2fac8a");
+  visible("outputSlip", feed > 0 && release === 0);
+  $("outputSlip").setAttribute("transform", "translate(0 " + (48 * (feed - 1) + release * 4) + ")");
+  $("outputSlip").style.opacity = 1 - release;
+  visible("pile", firstReady);
+  visible("second", secondReady);
+  visible("lookup", method === "manual" && p >= .52 && (manual || p < .79));
+  visible("saved", method === "saved" && p >= .29 || (p >= .79 && !onlyFirst && !duplicate && !manual));
+  $("led").setAttribute("fill", duplicate && secondReady ? "#f38d65" : "#66cfa5");
+  const pop = 1+.1*Math.sin(Math.PI*at(duplicate && secondReady ? .9 : .4, duplicate && secondReady ? .98 : .49));
+  $("counter").setAttribute("transform","translate(400 45) scale("+pop+") translate(-400 -45)");
+  $("counter").style.color = duplicate && secondReady ? "#b0391c" : "#20324a";
+  $("printed").setAttribute("fill", "currentColor");
+  $("printed").textContent = qty;
+  const story = p < .18 ? t("Send the print job", "发送打印任务")
+    : p < .31 ? t("Print the first label", "打出第一张面单")
+    : crashed ? (first.exit === 87 ? t("Crash after saving", "回执已存，进程退出") : t("Crash after printing", "打印完成，进程退出"))
+    : p < .69 ? (twice ? t("Restart and retry", "重启后重新请求") : t("Restart and check", "重启后查验结果"))
+    : manual ? t("Check the order first", "先核对订单")
+    : duplicate && !secondReady ? t("Printing again…","又打印了一张…")
+    : duplicate ? t("Two labels for one order", "同一订单，打了两张")
+    : method === "saved" ? t("Read the saved receipt", "读回执，跳过打印")
+    : method === "manual" ? t("Confirmed by lookup", "查到原面单，补记结果")
+    : t("Same key, same label", "同一个键，返回原面单");
+  if ($("story").textContent !== story) $("story").textContent = story;
+}
+const movie = illustration($("motion"), draw);
+function render() {
+  const rows = runs[method], row = rows[index];
+  $("cases").replaceChildren();
+  for (const [id, steps] of Object.entries(runs)) {
+    const last = steps.at(-1);
+    const button = document.createElement("button");
+    button.dataset.case = id;
+    button.setAttribute("aria-pressed", id === method);
+    for (const [tag, value, style] of [
+      ["strong", t(...titles[id]), ""],
+      ["span", count(last.labels.length, "label"), last.labels.length > 1 ? "num bad" : "num"],
+      ["span", count(last.requests, "request"), "small"]
+    ]) {
+      const item = document.createElement(tag);
+      item.textContent = value;
+      item.className = style;
+      button.append(item);
+    }
+    button.onclick = () => select(id, id === "manual" ? 1 : steps.length - 1, "cases");
+    $("cases").append(button);
+  }
+  $("name").textContent = t(...titles[method]);
+  $("reason").textContent = t(...reasons[method]);
   $("steps").replaceChildren();
-  const labels={interrupt:"At crash",recover:"After restart",confirm:"After lookup"};
-  steps.forEach((item,i)=>{
-    const b=document.createElement("button");
-    b.textContent=labels[item.phase];
-    b.setAttribute("aria-pressed",i===n);
-    b.onclick=()=>{select(id,i);$("steps").children[i].focus()};
-    $("steps").append(b);
+  rows.forEach((item, i) => {
+    const button = document.createElement("button");
+    button.textContent = t(...labels[item.phase]);
+    button.setAttribute("aria-pressed", i === index);
+    button.onclick = () => select(method, i, "steps");
+    $("steps").append(button);
   });
-  $("exit").textContent="PROCESS EXIT "+row.exit;
-  $("worker").textContent=({86:"Stopped after print",87:"Stopped after save",12:"Waiting for review",0:"Finished"})[row.exit];
-  $("receipt").textContent=({unguarded:"No receipt",running:"Lease held",done:"Result stored",uncertain:"Needs review"})[row.status];
-  $("output").textContent=count(row.requests,"request")+" / "+count(row.labels.length,"label");
-  $("output").className=row.labels.length>1?"bad":"";
+  $("exit").textContent = t("PROCESS EXIT ", "退出码 ") + row.exit;
+  $("worker").textContent = t(...workers[row.exit]);
+  $("receipt").textContent = t(...states[row.status]);
+  $("output").textContent = count(row.requests, "request") + " / " + count(row.labels.length, "label");
+  $("output").className = row.labels.length > 1 ? "bad" : "";
   $("events").replaceChildren();
-  if(!row.events.length)$("events").textContent="No journal in the control case.";
-  row.events.forEach((kind,i)=>{
-    if(i)$("events").append("→");
-    const badge=document.createElement("code");
-    badge.textContent=kind;$("events").append(badge);
+  if (!row.events.length) $("events").textContent = t("No journal in the control case.", "对照组没有写入回执日志。");
+  row.events.forEach((kind,i) => {
+    if (i) $("events").append("→");
+    const badge = document.createElement("code");
+    badge.textContent = kind;
+    $("events").append(badge);
   });
 }
-select("keyed",1);
+function select(id, step, focus) {
+  method = id;
+  index = step;
+  render();
+  movie.start(step ? 7400 : 4300);
+  $(focus).querySelector("[aria-pressed=true]").focus({preventScroll:true});
+}
+document.addEventListener("languagechange", render);
+render();
+movie.start(7400);
 </script>
 </html>
