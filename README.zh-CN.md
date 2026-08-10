@@ -64,6 +64,15 @@ print(execute(ledger, job, desk).result)
 
 [接收端接口](tool_receipts/runner.py)包含工具名、布尔值 `keyed` 和 `send` 方法。只有当服务能把操作、幂等键和结果一起原子写入，并一直保存到重试窗口结束时，才应该启用 `keyed`。同一笔业务的每次重试都要使用同一个键。
 
+## 面单打出来了，回执却迟到了
+
+在仓库根目录运行 `python -m examples.receipt_race`。模拟打印机接单后暂不返回。两个 SQLite 连接共用一个可控时钟，先把时间拨到第 101 毫秒，让 100 毫秒的租约过期。
+
+- 这时放行回执，账本仍会记为 `done`。
+- 如果另一名调用者抢先认领，账本会记为 `uncertain`。原来的进程交回结果时收到 `Stale`。核对打印记录后，示例调用 `reconcile` 补上这张面单的回执。
+
+这台模拟打印机不支持幂等键。[两次实验](examples/receipt-race.json)各打了一张面单，区别在于谁能把结果记到账本里。
+
 ## 出错后能恢复到哪一步
 
 - [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) 在 `graph.sqlite` 中保存待执行节点。审批和投递分属两个节点，每一步都等检查点同步写完再继续。

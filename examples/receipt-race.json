@@ -1,0 +1,102 @@
+[
+  {
+    "second_claim": "no second claim",
+    "first_return": "done",
+    "printer_receipts": [
+      {
+        "number": 1,
+        "item": "A104"
+      }
+    ],
+    "before_reconciliation": "done",
+    "after_reconciliation": "done",
+    "events": [
+      {
+        "seq": 1,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "proposed",
+        "attempt": 0,
+        "detail": ""
+      },
+      {
+        "seq": 2,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "approved",
+        "attempt": 0,
+        "detail": ""
+      },
+      {
+        "seq": 3,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "claimed",
+        "attempt": 1,
+        "detail": ""
+      },
+      {
+        "seq": 4,
+        "identity": "shop/A104",
+        "at_ms": 101,
+        "kind": "completed",
+        "attempt": 1,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "second_claim": "Uncertain",
+    "first_return": "Stale",
+    "printer_receipts": [
+      {
+        "number": 1,
+        "item": "A104"
+      }
+    ],
+    "before_reconciliation": "uncertain",
+    "after_reconciliation": "done",
+    "events": [
+      {
+        "seq": 1,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "proposed",
+        "attempt": 0,
+        "detail": ""
+      },
+      {
+        "seq": 2,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "approved",
+        "attempt": 0,
+        "detail": ""
+      },
+      {
+        "seq": 3,
+        "identity": "shop/A104",
+        "at_ms": 0,
+        "kind": "claimed",
+        "attempt": 1,
+        "detail": ""
+      },
+      {
+        "seq": 4,
+        "identity": "shop/A104",
+        "at_ms": 101,
+        "kind": "lease_lost",
+        "attempt": 1,
+        "detail": ""
+      },
+      {
+        "seq": 5,
+        "identity": "shop/A104",
+        "at_ms": 101,
+        "kind": "reconciled",
+        "attempt": 1,
+        "detail": "printer log #1"
+      }
+    ]
+  }
+]

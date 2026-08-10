@@ -64,6 +64,15 @@ print(execute(ledger, job, desk).result)
 
 The [receiver protocol](tool_receipts/runner.py) has a tool name, a boolean `keyed` flag and a `send` method. Set the flag only if the receiver stores the key and result atomically with the effect and retains them for the entire retry window. The key must identify one business operation across all attempts.
 
+## What if the receipt is just late?
+
+Run `python -m examples.receipt_race` from the checkout. A fake printer accepts one label and holds its reply. Two SQLite connections share a controlled clock. At 101 ms the 100 ms lease has expired.
+
+- Let the reply through and the ledger records `done`.
+- Let a second caller try to claim the job first and the ledger records `uncertain`. The first worker gets `Stale`. After checking the printer log, the example calls `reconcile` to record the existing label.
+
+The printer has no idempotency keys. Both paths [print exactly one label](examples/receipt-race.json). A second claim changes who can record the result.
+
 ## Failure boundaries
 
 - [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) keeps the pending node in `graph.sqlite`. Review and delivery run in different nodes. The worker waits for synchronous checkpoints between steps.
