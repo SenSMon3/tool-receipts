@@ -1,14 +1,17 @@
 # tool-receipts
 
-[English](README.md)
+用 SQLite 记录 LangGraph 的工具调用回执。打印服务接到了订单，进程却在存下结果前退出。重启后，同一张面单会打几次？
 
-打印服务已经接单，工作进程却在 LangGraph 存下结果之前退出。重启后再跑一次，会多打印一张面单吗？
+[四种恢复方式](https://sensmon3.github.io/tool-receipts/?lang=zh) · [原始记录](examples/runs.json) · [English](README.md)
 
-<p align="center">
-  <a href="https://sensmon3.github.io/tool-receipts/?lang=zh"><img src="docs/retry.svg" width="490" alt="打印进程重启后沿用同一个键，两次请求只出一张面单。"></a>
-</p>
+这次用独立的 SQLite 表模拟打印服务。每写入一条记录算一张面单。
 
-[试试四种恢复方式](https://sensmon3.github.io/tool-receipts/?lang=zh) · [离线演示](docs/index.html)
+| 恢复方式 | 请求次数 | 面单数 | 重启后发生了什么 |
+| --- | ---: | ---: | --- |
+| 只靠图检查点 | 2 | 2 | 打印服务把重试当成了新任务。 |
+| 接收端去重 | 2 | 1 | 同一个幂等键，返回原来的面单。 |
+| 人工核实 | 1 | 1 | 暂停重试，单独查询订单并补记结果。 |
+| 读取本地回执 | 1 | 1 | 节点直接返回已保存的结果。 |
 
 ## 跑一次故障实验
 
@@ -19,14 +22,7 @@ python -m pip install -e ".[graph,test]"
 python -m tool_receipts.demo trial.local
 ~~~
 
-实验会先后启动九个短时工作进程，跑完下面四种情况。打印服务用独立的 SQLite 数据库模拟，每写入一条记录就算打出一张面单。全程在本机运行，不需要打印机、模型或密钥。
-
-| 恢复方式 | 请求次数 | 面单数 | 重启后发生了什么 |
-| --- | ---: | ---: | --- |
-| 只靠图检查点 | 2 | 2 | 打印服务把重试当成了新任务。 |
-| 接收端去重 | 2 | 1 | 同一个幂等键，返回原来的面单。 |
-| 人工核实 | 1 | 1 | 暂停重试，单独查询订单并补记结果。 |
-| 读取本地回执 | 1 | 1 | 节点直接返回已保存的结果。 |
+[实验](tool_receipts/demo.py)会先后启动九个短时进程。只在本机运行，无需真实打印机、模型或密钥。
 
 前三组都在打印服务提交后以状态码 86 退出。第四组会先保存本地回执，再以状态码 87 退出。父进程检查退出码、请求与面单数量以及日志状态。可以把 `trial.local/runs.json` 和[已保存的结果](examples/runs.json)对比，或者打开 `trial.local/index.html`。
 

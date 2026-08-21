@@ -1,14 +1,17 @@
 # tool-receipts
 
-[简体中文](README.zh-CN.md)
+A SQLite receipt ledger for LangGraph tool calls. A shipping service accepts an order, then the worker dies before it can save the response. Does a restart print the label twice?
 
-The printer accepted a shipping label, then the worker crashed. Will LangGraph print it again on restart?
+[Compare the four recoveries](https://sensmon3.github.io/tool-receipts/) · [Saved run](examples/runs.json) · [简体中文](README.zh-CN.md)
 
-<p align="center">
-  <a href="https://sensmon3.github.io/tool-receipts/"><img src="docs/retry.svg" width="490" alt="Two requests with the same key return a single shipping label."></a>
-</p>
+The test printer counts one committed row in a separate SQLite database as one label.
 
-[Try the four recovery paths](https://sensmon3.github.io/tool-receipts/) · [Offline demo](docs/index.html)
+| Recovery path | Receiver calls | Labels | What happened |
+| --- | ---: | ---: | --- |
+| Graph only | 2 | 2 | A second delivery created a new job. |
+| Receiver key | 2 | 1 | The service returned the original label. |
+| Manual check | 1 | 1 | The retry stopped. A separate step looked up the label. |
+| Saved receipt | 1 | 1 | The node returned the stored result. |
 
 ## Run the experiment
 
@@ -19,14 +22,7 @@ python -m pip install -e ".[graph,test]"
 python -m tool_receipts.demo trial.local
 ~~~
 
-Nine short-lived worker processes run four cases. A label is a committed row in a separate SQLite database. No printer, model, credentials or external service is needed.
-
-| Recovery path | Receiver calls | Labels | What happened |
-| --- | ---: | ---: | --- |
-| Graph only | 2 | 2 | A second delivery created a new job. |
-| Receiver key | 2 | 1 | The service returned the original label. |
-| Manual check | 1 | 1 | The retry stopped. A separate step looked up the label. |
-| Saved receipt | 1 | 1 | The node returned the stored result. |
+[The experiment](tool_receipts/demo.py) runs nine short-lived worker processes on one machine. It needs no printer, model or credentials.
 
 In the first three cases the child exits with 86 after the service commits. In the fourth it exits with 87 after the local receipt commits. The parent checks exit codes, counts and journal states. Compare `trial.local/runs.json` with the [saved run](examples/runs.json), or open `trial.local/index.html`.
 
