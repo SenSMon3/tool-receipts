@@ -79,3 +79,7 @@ The printer has no idempotency keys. Both paths [print exactly one label](exampl
 Run `python -m pytest -q` for the fast suite. Set `RUN_CRASH_LAB=1` to include the process exits. [The state tests](tests/test_audit.py) also cover 54 three-step histories, including lost responses and lease expiry.
 
 [Durable execution in LangGraph](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite checkpointer](https://pypi.org/project/langgraph-checkpoint-sqlite/)
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md) applies to the original code. Commercial use outside its terms requires separate permission. See [NOTICE](NOTICE) for scope and attribution.

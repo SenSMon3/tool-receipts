@@ -79,3 +79,7 @@ print(execute(ledger, job, desk).result)
 运行 `python -m pytest -q` 执行快速测试。设置 `RUN_CRASH_LAB=1` 后也会测试进程退出。[状态测试](tests/test_audit.py)覆盖 54 种三步操作序列，包括响应丢失和租约到期。
 
 [LangGraph 持久化执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite 检查点](https://pypi.org/project/langgraph-checkpoint-sqlite/)
+
+## 许可
+
+原创代码采用 [PolyForm Noncommercial 1.0.0](LICENSE.md)。协议允许范围以外的商用需另行授权。适用范围和署名见 [NOTICE](NOTICE)。
