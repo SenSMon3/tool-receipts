@@ -16,7 +16,17 @@ TRANSITIONS = {
 }
 
 
-def replay(events):
+# A retry without a lookup is safe only for a deduplicating receiver.
+REQUIRES_KEY = {
+    "reclaimed": True,
+    "retry_allowed": True,
+    "lease_lost": False,
+    "outcome_unknown": False,
+}
+
+
+def replay(events, *, keyed=None):
+    """Check transitions, plus the receiver policy when the caller knows it."""
     state = "new"
     attempt, seq = 0, 0
     for event in events:
@@ -24,6 +34,8 @@ def replay(events):
         sources, target = TRANSITIONS.get(kind, (set(), ""))
         if state not in sources or event["seq"] <= seq:
             raise ValueError(f"invalid transition {state} -> {kind}")
+        if keyed is not None and REQUIRES_KEY.get(kind, keyed) != keyed:
+            raise ValueError("event disagrees with receiver policy")
         attempt += int(kind in ("claimed", "reclaimed"))
         if event["attempt"] != attempt:
             raise ValueError("invalid attempt sequence")
@@ -40,6 +52,6 @@ def verify(ledger, action):
         rows = db.execute(
             "SELECT * FROM events WHERE identity=? ORDER BY seq", (action.identity,)
         )
-        if replay(rows) != (entry.status, entry.attempt):
+        if replay(rows, keyed=entry.keyed) != (entry.status, entry.attempt):
             raise ValueError("journal disagrees with receipt")
         return entry

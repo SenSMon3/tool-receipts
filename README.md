@@ -69,6 +69,14 @@ Run `python -m examples.receipt_race` from the checkout. A fake printer accepts 
 
 The printer has no idempotency keys. Both paths [print exactly one label](examples/receipt-race.json). A second claim changes who can record the result.
 
+## Check a whole ledger
+
+`python -m tool_receipts.doctor desk.local/receipts.sqlite` reads one SQLite snapshot and prints counts. It never resumes a workflow or calls the printer. You can run it without LangGraph.
+
+Exit code `0` means the recorded transitions agree with the receipt states, attempt counts and receiver policies. Check `uncertain` and `expired_leases` separately. Either can occur in a valid history. Exit `1` flags inconsistent histories or events with no receipt. Exit `2` means the file could not be read as a ledger.
+
+A clean history cannot tell you whether the printer actually made a label. Check the receiver before clearing an uncertain call.
+
 ## Failure boundaries
 
 - [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) keeps the pending node in `graph.sqlite`. Review and delivery run in different nodes. The worker waits for synchronous checkpoints between steps.

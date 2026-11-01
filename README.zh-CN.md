@@ -69,6 +69,14 @@ print(execute(ledger, job, desk).result)
 
 这台模拟打印机不支持幂等键。[两次实验](examples/receipt-race.json)各打了一张面单，区别在于谁能把结果记到账本里。
 
+## 检查整本账
+
+运行 `python -m tool_receipts.doctor desk.local/receipts.sqlite`。它只读一次 SQLite 快照，输出各项计数，不恢复任务，也不调用打印机。没装 LangGraph 也能用。
+
+退出码 `0` 表示事件与回执状态、尝试次数和接收端的去重规则一致。仍要看 `uncertain` 和 `expired_leases`，这两种情况都可能出现在正常记录里。退出码 `1` 表示记录有矛盾，或有事件找不到对应回执。退出码 `2` 表示文件无法作为账本读取。
+
+账能对上，也不能证明面单已经打印。遇到 `uncertain`，先查打印机的记录。
+
 ## 出错后能恢复到哪一步
 
 - [LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts) 在 `graph.sqlite` 中保存待执行节点。审批和投递分属两个节点，每一步都等检查点同步写完再继续。
