@@ -1,97 +1,87 @@
-# tool-receipts
+# Tool Receipts
 
-A SQLite ledger for LangGraph tool calls. It records approvals and results so a restarted worker can reuse a receipt or stop for a manual check.
+A SQLite ledger for Python tool calls. It records the approval, a fingerprint of the request and the result. A worker can reopen the ledger and return a saved result without calling the tool again.
 
-[Crash demo](https://sensmon3.github.io/tool-receipts/) · [Run data](examples/runs.json) · [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Crash recovery demo](https://sensmon3.github.io/tool-receipts/) · [LangGraph example](tool_receipts/demo.py)
 
-The demo stops a worker after a shipping service accepts an order. A separate SQLite database stands in for the printer. Each row it commits counts as one shipping label.
+## Reuse a receipt
 
-| Recovery | Requests to print | Labels | On restart |
-| --- | ---: | ---: | --- |
-| LangGraph checkpoint alone | 2 | 2 | The printer treats the retry as a new order. |
-| Printer with idempotency keys | 2 | 1 | The printer returns the original label. |
-| Manual lookup | 1 | 1 | A reviewer checks the printer log before recording the result. |
-| Local receipt already saved | 1 | 1 | The node reads the result from SQLite. |
+Run `python -m pip install .` from the checkout with Python 3.10+. Start in an empty directory. [LabelDesk](tool_receipts/printer.py) uses a second SQLite file to simulate a label printer.
 
-## Run the crash demo
-
-Use Python 3.10+ and a new output directory. No printer, model or API credentials required.
-
-~~~sh
-python -m pip install -e ".[graph,test]"
-python -m tool_receipts.demo trial.local
-~~~
-
-Open `trial.local/index.html` or compare `trial.local/runs.json` with the [saved results](examples/runs.json).
-
-[The demo](tool_receipts/demo.py) starts nine short-lived processes. In the first three cases, a worker exits with code 86 after the printer commits. In the last case it saves a local receipt first, then exits with code 87. The parent checks exit codes, print requests, label counts and journal states.
-
-The checkpoint-only case skips approval. The other three pause at a [LangGraph interrupt](https://docs.langchain.com/oss/python/langgraph/interrupts) and use a scripted approval for the sample order.
-
-## Review an order yourself
-
-~~~sh
-python -m tool_receipts start desk.local
-python -m tool_receipts status desk.local --events
-~~~
-
-Check the order and copy its `review_id` into the next command.
-
-~~~sh
-python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
-python -m tool_receipts resume desk.local --events
-~~~
-
-Use `deny` to reject a pending order. If you set `--task` or `--order`, pass the same values to every command. Reusing a task ID with different arguments raises a conflict.
-
-The review ID ties your decision to the data you saw. Your application still has to authenticate the reviewer.
-
-## Use the ledger without LangGraph
-
-~~~python
+```python
 from tool_receipts import Action, Ledger, execute
 from tool_receipts.printer import LabelDesk
 
 job = Action("west", "shipment-12", "label", {"order": "A104"})
-desk = LabelDesk("labels.sqlite")
 ledger = Ledger("receipts.sqlite")
-ledger.propose(job, keyed=desk.keyed)
-ledger.decide(job, approve=True)  # the caller has approved this exact job
-print(execute(ledger, job, desk).result)
-~~~
+printer = LabelDesk("labels.sqlite")
 
-A [receiver](tool_receipts/runner.py) provides a tool name, a `keyed` flag and a `send` method. Set `keyed` only when the receiver commits the operation, key and result atomically and keeps the record for the full retry window. Every attempt at the same business operation must use the same key.
+ledger.propose(job, keyed=printer.keyed)
+ledger.decide(job, approve=True)
 
-[The ledger](tool_receipts/ledger.py) releases its SQLite write lock before calling the tool. An old worker can't overwrite a newer receipt, but it might still reach the printer. Automatic retries rely on the printer enforcing key uniqueness.
+first = execute(ledger, job, printer)
+again = execute(Ledger("receipts.sqlite"), job, printer)
+assert first.result == again.result == {"label": 1}
+assert len(printer.requests()) == 1
+```
 
-### Recover an unkeyed call
+The printer received one request even though `execute` ran twice.
 
-If a call times out, check the receiver before retrying. Use `reconcile` to record a confirmed result. Use `clear_for_retry` only with independent confirmation that the previous call didn't take effect and can't complete later. A single empty lookup is insufficient.
+The pair `("west", "shipment-12")` identifies this operation. Reusing it with a different tool or different arguments raises `Conflict`. The example approves the request inline. In an application, wait for the reviewer's decision before calling `decide`.
 
-Run `python -m examples.receipt_race` to see why timing matters. The printer has accepted a job and is holding the response. Two SQLite connections share a test clock. At 101 ms, the 100 ms lease has expired.
+## Recover an interrupted call
 
-- If the reply arrives first, the receipt becomes `done`.
-- If another caller tries to claim the job first, the ledger records `uncertain` and the original worker gets `Stale`. The example checks the printer log and calls `reconcile`.
+A tool can finish before the worker saves the receipt. Recovery depends on what the receiving service can verify.
 
-[Both runs](examples/receipt-race.json) produce one label. The printer in this test doesn't support idempotency keys.
+- **With idempotency keys**, send the same key on every attempt. Only set `keyed=True` if the receiver commits the operation, key and result atomically and retains them throughout the retry window.
+- **Without keys**, an uncertain call needs review. Check the receiver's records and use `reconcile` to save a confirmed result. Only use `clear_for_retry` if you know the previous request had no effect and cannot complete later. An empty lookup alone is insufficient.
 
-## Inspect a ledger
+The [ledger](tool_receipts/ledger.py) releases its write lock during I/O. An expired worker can still reach the service. Run `python -m examples.receipt_race` to compare [two orderings of a late reply and a new claim](examples/receipt-race.json). The second ordering leaves the call `uncertain` until a reviewer confirms the label.
 
-`python -m tool_receipts.doctor desk.local/receipts.sqlite` reads a single snapshot and prints counts. It works without LangGraph and never resumes a job or contacts the printer.
+## LangGraph
 
-| Exit | Meaning |
-| --- | --- |
-| `0` | Events agree with receipt states, attempt counts and receiver policies. Check `uncertain` and `expired_leases` separately. |
-| `1` | Inconsistent history or an event without a receipt. |
-| `2` | The file couldn't be read as a ledger. |
+Run the crash test from the repository root with a fresh output directory. No API key is required.
 
-### Storage and tests
+```sh
+python -m pip install ".[graph,test]"
+python -m tool_receipts.demo trial.local
+```
 
-LangGraph stores pending nodes in `graph.sqlite`. Approval and delivery use separate nodes with synchronous checkpoints between steps. Use one coordinator per graph thread, a local disk and a stable clock. Keep the directory private. Checkpoints, approvals and replies can contain sensitive data and the library doesn't expire them.
+Open `trial.local/index.html` to inspect the run. The test stops each worker after the simulated printer commits. In the last case the worker also saves the receipt before exiting.
 
-Run `python -m pytest -q`. Set `RUN_CRASH_LAB=1` to include process exits. The [audit tests](tests/test_audit.py) cover 54 three-step histories, including lost responses and expired leases.
+| Recovery method | Print requests | Labels |
+| --- | ---: | ---: |
+| Resume from the graph checkpoint alone | 2 | 2 |
+| Retry with a key the printer recognizes | 2 | 1 |
+| Check the printer log manually | 1 | 1 |
+| Read the saved receipt | 1 | 1 |
 
-[LangGraph durable execution](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite checkpointer](https://pypi.org/project/langgraph-checkpoint-sqlite/) · [Test setup](CONTRIBUTING.md)
+[Recorded results](examples/runs.json) · [LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) · [Durable execution](https://docs.langchain.com/oss/python/langgraph/durable-execution)
+
+### Review a pending order
+
+```sh
+python -m tool_receipts start desk.local
+python -m tool_receipts status desk.local --events
+```
+
+Check the order and replace `YOUR_REVIEW_ID` with its `review_id`. Use `deny` in place of `allow` to reject it.
+
+```sh
+python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
+python -m tool_receipts resume desk.local --events
+python -m tool_receipts.doctor desk.local/receipts.sqlite
+```
+
+The ID binds a decision to the order shown. Your application must authenticate the reviewer. If you set `--order` or `--task`, use the same values throughout.
+
+`doctor` opens a read-only snapshot. Exit code `0` means the event history is consistent. Check the `uncertain` and `expired_leases` counts separately. Exit code `1` means the history is inconsistent and `2` means the ledger could not be read.
+
+Keep the SQLite files on a private local disk. Checkpoints, approvals and replies have no automatic expiry. Use one coordinator per graph thread and a stable clock.
+
+## Tests
+
+Run `python -m pytest -q`. Set `RUN_CRASH_LAB=1` to include the subprocess crash tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for individual cases.
 
 ## License
 

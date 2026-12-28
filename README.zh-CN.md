@@ -1,97 +1,87 @@
-# tool-receipts
+# Tool Receipts
 
-用 SQLite 保存 LangGraph 工具调用的审批记录和回执。进程重启后，能查到回执就直接用上次的结果。遇到无法确认的调用，先核实再重试。
+Tool Receipts 用 SQLite 保存 Python 工具调用的审批记录和执行结果。进程重启后，已经有回执的操作可以直接读出结果，省去一次重复调用。
 
-[故障回放](https://sensmon3.github.io/tool-receipts/?lang=zh) · [运行记录](examples/runs.json) · [English](README.md)
+[English](README.md) · [故障恢复演示](https://sensmon3.github.io/tool-receipts/?lang=zh) · [LangGraph 示例](tool_receipts/demo.py)
 
-示例里，打印服务接到订单后，调用它的进程突然退出。这里用独立的 SQLite 数据库模拟打印机，写入一行算打印一张面单。
+## 读回上一次的结果
 
-| 恢复方式 | 打印请求 | 面单数 | 重启后的操作 |
-| --- | ---: | ---: | --- |
-| 只用 LangGraph 检查点 | 2 | 2 | 打印服务把重试当成了新订单。 |
-| 打印服务按幂等键去重 | 2 | 1 | 再请求一次，拿到原来的面单。 |
-| 人工核实 | 1 | 1 | 先查打印记录，再补记结果。 |
-| 本地已有回执 | 1 | 1 | 节点直接读 SQLite 里的结果。 |
+需要 Python 3.10 或更高版本。在仓库根目录执行 `python -m pip install .`，然后切到一个空目录运行下面的代码。[LabelDesk](tool_receipts/printer.py) 用另一个 SQLite 文件模拟面单打印服务。
 
-## 复现实验
-
-需要 Python 3.10 或更新版本。输出目录 `trial.local` 必须是新目录。实验不需要打印机、模型或密钥。
-
-~~~sh
-python -m pip install -e ".[graph,test]"
-python -m tool_receipts.demo trial.local
-~~~
-
-打开 `trial.local/index.html` 看结果，也可以把 `trial.local/runs.json` 和[仓库里的记录](examples/runs.json)对照。
-
-[实验脚本](tool_receipts/demo.py)会先后启动九个短时进程。前三组在打印服务写入记录后以状态码 86 退出，最后一组先存好本地回执，再以状态码 87 退出。父进程会核对退出码、请求数、面单数和日志状态。
-
-第一组省去了审批步骤。其余三组都会在 [LangGraph 的中断点](https://docs.langchain.com/oss/python/langgraph/interrupts)暂停，由脚本自动批准示例订单。
-
-## 手动审批
-
-~~~sh
-python -m tool_receipts start desk.local
-python -m tool_receipts status desk.local --events
-~~~
-
-核对订单，把输出里的 `review_id` 填进下一条命令。
-
-~~~sh
-python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
-python -m tool_receipts resume desk.local --events
-~~~
-
-拒绝待审订单用 `deny`。改了 `--task` 或 `--order` 的默认值后，每条命令都要传相同的值。任务 ID 相同但参数不同会报冲突。
-
-审批 ID 保证这次决定对应的是你刚才看到的内容。审批人身份仍需由应用验证。
-
-## 在 LangGraph 之外使用
-
-~~~python
+```python
 from tool_receipts import Action, Ledger, execute
 from tool_receipts.printer import LabelDesk
 
 job = Action("west", "shipment-12", "label", {"order": "A104"})
-desk = LabelDesk("labels.sqlite")
 ledger = Ledger("receipts.sqlite")
-ledger.propose(job, keyed=desk.keyed)
-ledger.decide(job, approve=True)  # the caller has approved this exact job
-print(execute(ledger, job, desk).result)
-~~~
+printer = LabelDesk("labels.sqlite")
 
-[接收端接口](tool_receipts/runner.py)包含工具名、`keyed` 标记和 `send` 方法。只有接收端能把业务操作、幂等键和结果一起原子提交，并把记录保留到重试窗口结束，才能启用 `keyed`。同一笔业务的每次尝试都得用同一个键。
+ledger.propose(job, keyed=printer.keyed)
+ledger.decide(job, approve=True)
 
-[回执库](tool_receipts/ledger.py)在调用工具之前就释放了 SQLite 写锁。旧进程没法覆盖新回执，却仍有可能把请求发到打印机。因此要自动重试，还得靠接收端按键去重。
+first = execute(ledger, job, printer)
+again = execute(Ledger("receipts.sqlite"), job, printer)
+assert first.result == again.result == {"label": 1}
+assert len(printer.requests()) == 1
+```
 
-### 接收端不支持幂等键时
+第二次执行时重新打开了回执库，拿到的仍然是 1 号面单。最后一行检查打印服务只收到过一次请求。
 
-请求超时后，先查接收端的记录。确认已经执行过就用 `reconcile` 补记结果。只有另行确认上次调用没有生效、以后也不会生效时，才能用 `clear_for_retry` 允许重试。只查了一次没找到记录，还不能下这个结论。
+`("west", "shipment-12")` 标识这次操作。沿用这组标识却换了工具或参数，会抛出 `Conflict`。示例直接批准了请求。接到业务里时，等审核人确认后再调 `decide`。
 
-可以运行 `python -m examples.receipt_race` 复现。模拟打印机接单后先不返回。两个 SQLite 连接共用一个测试时钟，到第 101 毫秒时，100 毫秒的租约已经过期。
+## 工具执行完，回执还没保存
 
-- 如果先收到回复，回执状态会变成 `done`。
-- 如果另一个进程先来领取任务，回执会变成 `uncertain`。原进程提交结果时收到 `Stale`。脚本查过打印记录后，用 `reconcile` 补记结果。
+进程在这时退出，能否重试取决于对方服务提供什么保证。
 
-[两次运行](examples/receipt-race.json)都只打了一张面单。这里的打印机不支持幂等键。
+- **支持幂等键**。每次重试都传同一个键。只有当接收方能把操作、键和结果一起提交，并且保留到重试期结束，才设置 `keyed=True`。
+- **不支持幂等键**。状态为 `uncertain` 时先查对方记录。确认已执行，用 `reconcile` 补记结果。只有确定上次操作没生效、以后也不会再生效，才能用 `clear_for_retry` 放行重试。一次没查到记录还不够。
 
-## 检查回执库
+[回执库](tool_receipts/ledger.py) 在调用外部服务前会释放写锁。即使租约过期，旧进程的请求也可能送达。运行 `python -m examples.receipt_race` 可以比较[两种先后顺序](examples/receipt-race.json)。新进程先来认领时，回执会标成 `uncertain`，需要人工核对面单。
 
-`python -m tool_receipts.doctor desk.local/receipts.sqlite` 只读一次数据库快照，输出各项计数。可以不装 LangGraph。检查时不会恢复任务，也不会调用打印机。
+## 在 LangGraph 里复现
 
-| 退出码 | 含义 |
-| --- | --- |
-| `0` | 日志和回执状态、尝试次数、接收端策略相符。仍需单独查看 `uncertain` 和 `expired_leases`。 |
-| `1` | 记录互相矛盾，或有事件找不到对应的回执。 |
-| `2` | 无法按回执库格式读取文件。 |
+回到仓库根目录，指定一个还不存在的输出目录。不用配置模型或密钥。
 
-### 存储和测试
+```sh
+python -m pip install ".[graph,test]"
+python -m tool_receipts.demo trial.local
+```
 
-LangGraph 用 `graph.sqlite` 保存待执行节点。审批和投递分属两个节点，每一步都等检查点写完再继续。每个图线程由一个进程协调。请用本地磁盘，并保持系统时钟稳定。检查点、审批记录和工具回复可能包含敏感信息，请放在受保护的目录里。程序不会定期清理这些数据。
+打开 `trial.local/index.html` 查看结果。前三组在打印服务写入记录后中止进程。最后一组等本地回执也写完才中止。
 
-运行 `python -m pytest -q` 做快速测试。设置 `RUN_CRASH_LAB=1` 后还会测试进程退出。[状态测试](tests/test_audit.py)覆盖 54 种三步操作序列，包括回复丢失和租约到期。
+| 恢复方式 | 打印请求 | 实际面单数 |
+| --- | ---: | ---: |
+| 仅从 LangGraph 检查点继续 | 2 | 2 |
+| 用相同的幂等键重试 | 2 | 1 |
+| 人工查打印记录 | 1 | 1 |
+| 读本地回执 | 1 | 1 |
 
-[LangGraph 持久化执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) · [SQLite 检查点](https://pypi.org/project/langgraph-checkpoint-sqlite/) · [测试说明](CONTRIBUTING.md)
+[实验记录](examples/runs.json) · [LangGraph 中断](https://docs.langchain.com/oss/python/langgraph/interrupts) · [持久化执行](https://docs.langchain.com/oss/python/langgraph/durable-execution)
+
+### 手动审批订单
+
+```sh
+python -m tool_receipts start desk.local
+python -m tool_receipts status desk.local --events
+```
+
+先核对订单，再把输出里的 `review_id` 填到下面的 `YOUR_REVIEW_ID`。拒绝订单时用 `deny` 替换 `allow`。
+
+```sh
+python -m tool_receipts allow desk.local --review-id YOUR_REVIEW_ID
+python -m tool_receipts resume desk.local --events
+python -m tool_receipts.doctor desk.local/receipts.sqlite
+```
+
+审批编号只用来确认审核人看到的是哪一笔订单，身份验证由接入方负责。指定过 `--order` 或 `--task` 的话，后续命令也要带上相同的值。
+
+`doctor` 只读数据库快照。退出码 `0` 表示事件和回执对得上，仍要单独看 `uncertain` 和 `expired_leases` 的数量。`1` 表示记录不一致，`2` 表示无法读取回执库。
+
+SQLite 文件放在限制访问的本地磁盘上。检查点、审批记录和回复都不会自动过期。同一个图线程只用一个协调进程，并保持系统时钟稳定。
+
+## 测试
+
+执行 `python -m pytest -q`。设置 `RUN_CRASH_LAB=1` 后会加跑中止子进程的用例。单项测试见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 许可
 
